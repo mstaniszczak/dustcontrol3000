@@ -1,0 +1,17 @@
+Dust Control 3000 -- print list (one of each unless noted), pipe 110 mm
+
+slide_110/
+  slide_base.stl               inner (blade) face on the bed
+  slide_frame.stl              flat
+  slide_roof.stl               inner (blade) face on the bed
+  slide_blade_rack.stl         flat
+  slide_pinion.stl             gear on the bed, shaft up
+  slide_servo_cap.stl          top face on the bed
+  slide_horn_hub.stl           flange on the bed
+  slide_cleanout_cap.stl       ceiling on the bed, skirt up; a loop of TPU cord goes into the groove inside the skirt
+  not printed: DS3218MG servo with the round 25T horn from its kit, TPU cord, M3 screws and inserts
+
+butterfly: NOT exported for this pipe (MG90S is too weak for a 100 mm disc)
+
+optional
+  pipe_fit_coupon_110.stl      optional: test ring for the pipe socket fit

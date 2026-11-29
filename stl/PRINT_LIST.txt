@@ -1,0 +1,25 @@
+Dust Control 3000 -- print list (one of each unless noted), pipe 50 mm
+
+slide/
+  slide_base.stl               inner (blade) face on the bed
+  slide_frame.stl              flat
+  slide_roof.stl               inner (blade) face on the bed
+  slide_blade_rack.stl         flat
+  slide_pinion.stl             gear on the bed, shaft up
+  slide_servo_cap.stl          top face on the bed
+  slide_horn_hub.stl           flange on the bed
+  slide_cleanout_cap.stl       ceiling on the bed, skirt up; a loop of TPU cord goes into the groove inside the skirt
+  not printed: DS3218MG servo with the round 25T horn from its kit, TPU cord, M3 screws and inserts
+
+butterfly/
+  butterfly_half_left.stl      split face on the bed
+  butterfly_half_right.stl     split face on the bed
+  butterfly_rotor.stl          shaft flat + disc face on the bed
+  butterfly_horn_hub.stl       flange on the bed (MG90S hub, NOT the same as slide_horn_hub)
+  butterfly_spline_hub.stl     ALTERNATIVE to butterfly_horn_hub + kit horn: square tenon socket on the bed, round spline socket up
+  butterfly_seat_left.stl      washer on the bed, sleeve and seat groove up; goes into the LEFT socket
+  butterfly_seat_right.stl     washer on the bed, sleeve and seat groove up; goes into the RIGHT socket
+  not printed: MG90S servo with its stock horn, TPU cord, M3 screws and inserts
+
+optional
+  pipe_fit_coupon.stl          optional: test ring for the pipe socket fit

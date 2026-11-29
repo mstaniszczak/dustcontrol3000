@@ -1,0 +1,5 @@
+# For running the hub code and its tests on a PC.  On the Raspberry Pi, install.sh uses the Debian packages instead.
+pyyaml
+pillow
+numpy
+paho-mqtt

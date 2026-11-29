@@ -1,0 +1,121 @@
+# Dust Control 3000 -- hub configuration (Raspberry Pi).
+# install.sh copies this file to config.yaml; edit config.yaml to match your shop.
+# After a change:  sudo systemctl restart dust-control
+#
+# Power thresholds set to null mean "not measured yet": that machine is ignored and an alarm is shown.
+
+mqtt:
+  host: 127.0.0.1          # the Mosquitto broker runs on this Pi
+  port: 1883
+  user: dust
+  password: "CHANGE_ME"    # install.sh writes the broker password here
+  client_id: dust-rpi
+
+system:
+  idle_gate: bench1        # gate left open when nothing runs (keeps air moving, protects the vacuum)
+  run_on_s: 12             # seconds of extraction after a machine stops
+  shelly_poll_s: 2         # how often each plug is asked for its status (also the "heartbeat")
+  stale_s: 8               # no answer for longer than this = machine state UNKNOWN
+  unknown_timeout_s: 300   # plug silent this long while its machine runs = treat the machine as stopped
+  start_mode: AUTO         # AUTO or MANUAL after the service starts
+  require_gate_confirm: true   # start the vacuum only after the ESP32 confirms the gates
+
+# Machines with a Shelly Plug PM: the MQTT prefix set in the plug, and power thresholds in watts.
+#   start_w: above this for start_delay_s -> the machine is RUNNING
+#   stop_w:  below this for stop_delay_s  -> the machine is IDLE.   stop_w must be lower than start_w.
+# How to measure them: docs/tutorial.md, step 11.
+machines:
+  bandsaw:
+    label: BANDSAW
+    gate: bandsaw
+    shelly: shelly-bandsaw
+    start_w: null
+    stop_w: null
+    start_delay_s: 0.3
+    stop_delay_s: 1.5
+  drill_press:
+    label: DRILL PRESS
+    gate: drill_press
+    shelly: shelly-drill
+    start_w: null
+    stop_w: null
+    start_delay_s: 0.3
+    stop_delay_s: 1.5
+  sander:
+    label: SANDER
+    gate: sander
+    shelly: shelly-sander
+    start_w: null
+    stop_w: null
+    start_delay_s: 0.3
+    stop_delay_s: 1.5
+
+# Gates in screen order.  label = text on the screen (up to about 12 characters).
+# pin = ESP32 GPIO wired to that gate's servo signal.  The hub sends this list to the ESP32, which stores it
+# and restarts by itself -- nothing to change in the firmware.
+# Allowed pins: 4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33.
+# Calibration is stored in the ESP32 under the gate NAME: changing a pin keeps it, renaming a gate loses it.
+# Up to 7 gates fit on the screen.
+# Add, remove or rename gates freely; the machines and stations below refer to them by name.
+gates:
+  - {name: bandsaw,     label: BANDSAW,     pin: 16}
+  - {name: drill_press, label: DRILL PRESS, pin: 17}
+  - {name: sander,      label: SANDER,      pin: 18}
+  - {name: bench1,      label: BENCH 1,     pin: 19}
+  - {name: bench2,      label: BENCH 2,     pin: 21}
+
+# Benches (hand work): no Shelly plug, extraction is switched with a button or a remote.
+# Press = open this bench's gate and start the vacuum; press again = stop.
+# A press on another bench moves the extraction there.  A running machine always takes priority.
+# Events arrive on MQTT topic dust/button/<station> (remotes, via the ESP32) or from the hub button.
+stations:
+  bench1: {label: BENCH 1, gate: bench1}
+  bench2: {label: BENCH 2, gate: bench2}
+
+# Optional push button on the hub enclosure (normally open), between a GPIO and GND.
+# station = which bench it controls.  It works the same in AUTO and MANUAL.
+hub_button:
+  enabled: false
+  pin: 26                  # BCM 26 = header pin 37; GND is next to it on pin 39
+  station: bench2
+
+# Vacuum.  manual = the hub only shows on screen when the vacuum should run.
+# shelly_switch = a Shelly plug with a relay (e.g. Plug S Gen3) with this MQTT prefix switches it.
+# The vacuum must start by itself when power comes on (its switch left ON, its own "auto" mode off).
+vacuum:
+  mode: manual             # manual | shelly_switch
+  shelly: shelly-vacuum
+  switch_id: 0
+
+# Energy use (from the meters in the Shelly plugs) and run time of the machines.
+stats:
+  enabled: true
+  db_path: data/stats.db   # SQLite database; a relative path starts at this file's folder
+  flush_s: 300             # how often to write to the SD card, in seconds
+  price_per_kwh: null      # e.g. 0.30 -- the statistics then show the cost too
+  currency: ""             # e.g. EUR, USD, GBP, PLN
+  web_port: 8080           # statistics page at http://<pi address>:8080 ; 0 = off
+
+# Waveshare 2.4" LCD (ILI9341) and the rotary encoder -- BCM pin numbers, see docs/wiring.md.
+display:
+  enabled: true
+  dc: 25
+  rst: 27
+  bl: 18
+  spi_bus: 0
+  spi_dev: 0
+  spi_hz: 32000000
+  rotation: 90             # 0 / 90 / 180 / 270 -- change it if the picture is rotated
+  sleep_s: 30              # backlight off after this many seconds without encoder / button activity,
+                           # unless the vacuum runs (then it stays on); 0 = never
+  invert: false            # true if the colours look inverted
+encoder:
+  enabled: true
+  a: 5
+  b: 6
+  key: 13
+  hold_s: 1.5              # hold = AUTO <-> MANUAL
+  reverse: false           # true if turning works the wrong way round
+  min_press_s: 0.025       # a shorter contact is noise, not a click
+  lockout_s: 0.15          # ignore clicks this soon after the previous one (contact bounce)
+  rotate_guard_s: 0.15     # ignore a click this close to a rotation (noise from turning)

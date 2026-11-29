@@ -1,0 +1,104 @@
+# Test fixture for tests/test_system.py -- do not edit; your own settings go in hub/config.yaml.
+
+mqtt:
+  host: 127.0.0.1
+  port: 1883
+  user: dust
+  password: "test-password"
+  client_id: dust-rpi
+
+system:
+  idle_gate: bench1
+  run_on_s: 12
+  shelly_poll_s: 2
+  stale_s: 8
+  unknown_timeout_s: 300
+  start_mode: AUTO
+  require_gate_confirm: true
+
+machines:
+  bandsaw:
+    label: BANDSAW
+    gate: bandsaw
+    shelly: shelly-bandsaw
+    start_w: null
+    stop_w: null
+    start_delay_s: 0.3
+    stop_delay_s: 1.5
+  scroll_saw:
+    label: SCROLL SAW
+    gate: scroll_saw
+    shelly: shelly-scroll_saw
+    start_w: null
+    stop_w: null
+    start_delay_s: 0.3
+    stop_delay_s: 1.5
+  drill_press:
+    label: DRILL PRESS
+    gate: drill_press
+    shelly: shelly-drill_press
+    start_w: null
+    stop_w: null
+    start_delay_s: 0.3
+    stop_delay_s: 1.5
+  sander:
+    label: SANDER
+    gate: sander
+    shelly: shelly-sander
+    start_w: null
+    stop_w: null
+    start_delay_s: 0.3
+    stop_delay_s: 1.5
+
+gates:
+  - {name: bandsaw,     label: BANDSAW,     pin: 16}
+  - {name: scroll_saw,  label: SCROLL SAW,  pin: 17}
+  - {name: drill_press, label: DRILL PRESS, pin: 18}
+  - {name: sander,      label: SANDER,      pin: 23}
+  - {name: bench1,      label: BENCH 1,     pin: 21}
+  - {name: bench2,      label: BENCH 2,     pin: 19}
+  - {name: bench3,      label: BENCH 3,     pin: 22}
+
+stations:
+  bench1: {label: BENCH 1, gate: bench1}
+  bench2: {label: BENCH 2, gate: bench2}
+  bench3: {label: BENCH 3, gate: bench3}
+
+hub_button:
+  enabled: true
+  pin: 26
+  station: bench3
+
+vacuum:
+  mode: manual
+  shelly: shelly-vacuum
+  switch_id: 0
+
+stats:
+  enabled: true
+  db_path: data/stats.db
+  flush_s: 300
+  price_pln_kwh: null
+  web_port: 8080
+
+display:
+  enabled: true
+  dc: 25
+  rst: 27
+  bl: 18
+  spi_bus: 0
+  spi_dev: 0
+  spi_hz: 32000000
+  rotation: 90
+  sleep_s: 30
+  invert: false
+encoder:
+  enabled: true
+  a: 5
+  b: 6
+  key: 13
+  hold_s: 1.5
+  reverse: false
+  min_press_s: 0.025
+  lockout_s: 0.15
+  rotate_guard_s: 0.15
