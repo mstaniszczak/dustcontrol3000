@@ -109,7 +109,8 @@ pip install -r hub/requirements.txt
 cd hub && python -m unittest discover -s tests            # hub: 48 tests on a fake MQTT bus
 python -m unittest discover -s firmware/tests             # firmware: 12 tests
 python hub/tools/render_screens.py                        # screen pictures from the real UI code
-pip install -r cad/requirements.txt && python cad/build_all.py
+cad\setup_venv.bat   or   bash cad/setup_venv.sh                # .venv with CadQuery for cad/
+.venv/bin/python cad/build_all.py                         # Windows: .venv\Scripts\python
 ```
 
 Run the hub on a PC without hardware: `cd hub && python -m dustcontrol --config config.example.yaml --sim --png frame.png`

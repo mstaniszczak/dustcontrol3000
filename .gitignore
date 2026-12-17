@@ -12,5 +12,8 @@ stl/**/*.step
 __pycache__/
 *.pyc
 .venv/
+venv/
+# per-user editor settings (Untitled 3000)
+.untitled/
 .DS_Store
 Thumbs.db

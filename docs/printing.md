@@ -86,8 +86,11 @@ same elbow split in two halves that print flat (screwed with M3, sealed with a b
 Every generator is a plain [CadQuery](https://cadquery.readthedocs.io) script with its settings at the top and a
 self-test that checks for collisions, wall thickness, screw access, bed size and assembly order.
 
+First create the Python environment: `cad\setup_venv.bat` on Windows, `bash cad/setup_venv.sh` on Linux / macOS
+(a `.venv` with CadQuery; details in [cad/README.md](../cad/README.md#python-environment)). Then, with `python`
+meaning `.venv\Scripts\python` (Windows) or `.venv/bin/python`:
+
 ```bash
-pip install -r cad/requirements.txt
 python cad/gates.py                          # sizes + self-test
 python cad/gates.py --export                 # self-test, then write stl/slide/, stl/butterfly/
 python cad/gates.py --export --pipe DRAIN75  # other pipe size (DRAIN50, DRAIN75, DRAIN110, or CUSTOM in the file)
@@ -95,7 +98,8 @@ python cad/hub_enclosure.py --export --no-button
 python cad/build_all.py                      # everything, a few minutes
 ```
 
-You can also open any script in [CQ-editor](https://github.com/CadQuery/CQ-editor) and press F5 to see the model.
+To see the model: Untitled 3000 with its OCP CAD Preview plugin (**CAD: Show 3D Preview**), or
+[CQ-editor](https://github.com/CadQuery/CQ-editor) and F5.
 
 Values worth measuring before you print, all at the top of their script:
 

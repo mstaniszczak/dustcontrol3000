@@ -15,12 +15,30 @@ self-test (collisions, wall thickness, screw access, assembly order, bed size) b
 | `gasket_groove_test.py` | coupon for picking the TPU cord groove width |
 | `build_all.py` | runs all of the above and writes `../stl/` |
 
+## Python environment
+
+The scripts need Python 3.11–3.14 and CadQuery 2.8 or newer. The setup scripts create a `.venv` in the
+repository root with everything installed, and check that CadQuery works:
+
+| | |
+|---|---|
+| Windows | double-click `cad\setup_venv.bat` (or run it from a terminal) |
+| Linux / macOS | `bash cad/setup_venv.sh` |
+
+Run them again to update; delete `.venv` to start over. The first run downloads a few hundred MB.
+
 ```bash
-pip install -r requirements.txt
-python gates.py                           # sizes + self-test
-python gates.py --export --pipe DRAIN75   # write the print set for 75 mm pipe
-python build_all.py                       # everything
+.venv/bin/python cad/gates.py                           # sizes + self-test   (Windows: .venv\Scripts\python)
+.venv/bin/python cad/gates.py --export --pipe DRAIN75   # write the print set for 75 mm pipe
+.venv/bin/python cad/build_all.py                       # everything
 ```
 
-Or open a script in [CQ-editor](https://github.com/CadQuery/CQ-editor) and press F5. More in
-[docs/printing.md](../docs/printing.md).
+## Viewing the models
+
+- [Untitled 3000](https://github.com/mstaniszczak/untitled3000) with its OCP CAD Preview plugin: open the repository
+  as a project, open a script and run **CAD: Show 3D Preview**. The plugin uses `.venv` by itself; if the project
+  has a `.untitled/project.json`, the setup script points its `"python"` setting at `.venv`.
+- [CQ-editor](https://github.com/CadQuery/CQ-editor): open a script and press F5.
+
+Every script calls `show_object(...)` only when an editor provides it, so running it with plain Python never fails on
+it. More in [docs/printing.md](../docs/printing.md).

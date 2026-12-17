@@ -1,0 +1,3 @@
+# Windows batch files need CRLF line endings; shell scripts need LF (they run on the Raspberry Pi / Linux)
+*.bat text eol=crlf
+*.sh  text eol=lf
