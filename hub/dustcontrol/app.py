@@ -22,6 +22,7 @@ T_CMD = "dust/system/cmd"            # {"mode":"AUTO"} | {"toggle":"bandsaw"} | 
 T_ESP_INFO = "dust/esp32/info"       # {"mac": .., "channel": .., "fw": ".."} from the ESP32 (retained)
 T_OTA = "dust/esp32/ota"             # update request for the ESP32: where to fetch which files (firmware.py)
 T_OTA_STATUS = "dust/esp32/ota/status"   # {"text": ".."} progress / result reported by the ESP32
+T_ESP_LOG = "dust/esp32/log"         # {"n": .., "up": .., "text": ".."} console lines of the ESP32 -> the hub's log
 OTA_BUSY_S = 180                     # an update counts as running this long after the request (or until it reports)
 OTA_AUTO_RETRY_S = 3600              # automatic mode: after a failure, try the same version again only after this
 
@@ -63,7 +64,7 @@ class App:
         """Called by the bus after every connection to the broker."""
         self.mqtt_ok = True
         for topic in shelly.subscriptions(self.prefix_to_machine) + [T_STATE, T_ESP_ONLINE, T_BUTTON + "#", T_CMD,
-                                                                     T_ESP_INFO, T_OTA_STATUS]:
+                                                                     T_ESP_INFO, T_OTA_STATUS, T_ESP_LOG]:
             self.bus.subscribe(topic)
         layout = self.cfg.esp_layout
         if layout is not None:
@@ -97,6 +98,8 @@ class App:
             self._on_esp_info(text, now)
         elif topic == T_OTA_STATUS:
             self._on_ota_status(text, now)
+        elif topic == T_ESP_LOG:
+            self._on_esp_log(text)
         elif topic == T_CMD:
             self._handle_cmd(text, now)
         else:
@@ -207,6 +210,16 @@ class App:
         log.info("ESP32 update to version %s requested (%s)", man["version"], "by hand" if manual else "automatic")
         self.ctl._say("ESP32 UPDATE STARTED", now, 6)
         return True
+
+    def _on_esp_log(self, text):
+        """The ESP32's console, line by line, into the hub's log (journalctl -u dust-control)."""
+        try:
+            data = json.loads(text)
+            line, dump = str(data["text"]), bool(data.get("dump"))
+        except (ValueError, KeyError, TypeError):
+            return
+        if not dump:                      # lines resent on request are for tools/esp_log.py, already logged once
+            log.info("esp32: %s", line[:300])
 
     def _auto_update(self, now, state):
         if self.ota_mode != "auto" or state != "available" or not self.mqtt_ok:

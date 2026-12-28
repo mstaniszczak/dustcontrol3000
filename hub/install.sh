@@ -202,4 +202,5 @@ Useful:
   nano $CONFIG
   bash $DIR/install.sh --update          get the latest version
   python3 $DIR/tools/update_esp.py       then update the ESP32 over Wi-Fi (or hold the knob on ALARMS)
+  python3 $DIR/tools/esp_log.py          the ESP32's console over Wi-Fi
 DONE_EOF

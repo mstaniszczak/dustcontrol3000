@@ -27,7 +27,8 @@ time.ticks_ms = lambda: NOW[0]
 time.ticks_diff = lambda a, b: a - b
 time.ticks_add = lambda a, b: a + b
 time.sleep_ms = lambda ms: None
-sys.print_exception = getattr(sys, "print_exception", lambda exc: None)   # MicroPython only
+import traceback  # noqa: E402
+sys.print_exception = lambda exc, file=None: traceback.print_exception(exc, file=file or sys.stdout)   # MicroPython's
 
 AIR = {"hub_channel": 6, "hub_mac": bytes.fromhex("348518aabbcc"), "rx": [], "drop_ack": 0, "sends": 0}
 
@@ -565,6 +566,82 @@ class Ota(InTempDir):
             del sys.modules["app"]
         self.assertEqual(read("app.py"), OLD["app.py"])
         self.assertIn("stopped with RuntimeError", ota.boot_check())
+
+
+
+# ---------------------------------------------------------------- console over Wi-Fi
+class ConsoleOverWifi(InTempDir):
+    def app(self):
+        cfg, hub = controller()
+        a = hub.App()
+        sent = []
+        a.client = types.SimpleNamespace(publish=lambda t, m, retain=False: sent.append((t, m)),
+                                         disconnect=lambda: None)
+        a.connected = True
+        logs = lambda: [json.loads(m) for t, m in sent if t == hub.T_LOG]
+        return hub, a, sent, logs
+
+    def test_prints_go_to_the_log_topic_in_order_and_only_once(self):
+        hub, a, sent, logs = self.app()
+        print_before = [x[2] for x in hub.log.lines]
+        self.assertTrue(print_before[0].startswith("program version"))
+        self.assertIn("start:", print_before[0])
+        a.send_log()
+        first = logs()
+        self.assertEqual([d["text"] for d in first], print_before)
+        self.assertEqual([d["n"] for d in first], list(range(1, len(first) + 1)))
+        a.send_log()
+        self.assertEqual(len(logs()), len(first))          # nothing twice
+        hub.print("cal:", "drill", 1500)
+        a.publish_button("bench2")
+        a.send_log()
+        self.assertEqual([d["text"] for d in logs()[len(first):]], ["cal: drill 1500", "button: bench2 "])
+
+    def test_buffer_is_bounded_and_sent_in_portions(self):
+        hub, a, sent, logs = self.app()
+        for i in range(200):
+            hub.print("line %d" % i, "x" * (400 if i == 199 else 0))
+        self.assertEqual(len(hub.log.lines), hub.LOG_KEEP)
+        self.assertEqual(len(hub.log.lines[-1][2]), hub.LOG_LINE_MAX)
+        a.send_log()
+        self.assertEqual(len(logs()), hub.LOG_SEND_MAX)
+        for _ in range(20):
+            a.send_log()
+        self.assertEqual(len(logs()), hub.LOG_KEEP)        # the older lines were dropped, the kept ones all sent
+        self.assertEqual(logs()[-1]["text"][:8], "line 199")
+
+    def test_dump_on_request_and_restart_command(self):
+        hub, a, sent, logs = self.app()
+        a.send_log()
+        n = len(logs())
+        a.on_message(hub.T_CMD, b'{"log": "dump"}')
+        a.handle_cmd(a.pending_cmd)
+        dumped = logs()[n:]
+        self.assertEqual(len(dumped), n)
+        self.assertTrue(all(d["dump"] for d in dumped))
+        a.handle_cmd(b"nonsense")
+        a.handle_cmd(b"[1, 2]")
+        self.assertRaises(Reset, a.handle_cmd, b'{"restart": true}')
+        self.assertIn("restart requested over MQTT", [d["text"] for d in logs()])   # flushed before the reset
+        self.assertIn((hub.T_ONLINE, b"0"), sent)
+
+    def test_a_crash_is_reported_after_the_restart(self):
+        cfg, hub = controller()
+
+        class Boom(hub.App):
+            def run(self):
+                raise ZeroDivisionError("bad luck")
+        hub.App, real = Boom, hub.App
+        self.assertRaises(ZeroDivisionError, hub.main)
+        self.assertTrue(os.path.exists(hub.CRASH_FILE))
+        hub.App = real
+        a = hub.App()
+        texts = [x[2] for x in hub.log.lines]
+        self.assertTrue(any(t.startswith("previous run: version") for t in texts))
+        self.assertTrue(any("ZeroDivisionError" in t for t in texts))
+        self.assertFalse(os.path.exists(hub.CRASH_FILE))   # reported once
+        hub.print_exception(ValueError("x"), "cal error: ")
+        self.assertTrue(hub.log.lines[-1][2].startswith("cal error: "))
 
 
 if __name__ == "__main__":

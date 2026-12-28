@@ -18,7 +18,13 @@
 #   dust/esp32/ota      <- {"port": 8080, "version": "..", "files": [{"name": "app.py", "size": .., "sha256": ..}, ..]}
 #                           update from the hub: the files are fetched from http://<MQTT_HOST>:<port>/fw/<name>
 #   dust/esp32/ota/status -> {"text": "..", "fw": ".."}   progress / result of an update (retained)
+#   dust/esp32/log      -> {"n": 12, "up": 5321, "text": ".."}   everything the program prints, line by line, so the
+#                           console can be read over Wi-Fi (hub/tools/esp_log.py).  The last LOG_KEEP lines are kept
+#                           in memory and sent once connected; "dump": true marks lines resent on request.
+#   dust/esp32/cmd      <- {"log": "dump"}  resend the kept lines  |  {"restart": true}  restart the controller
+# A crash of the program is written to crash.txt and sent to the log after the restart.
 import json
+import sys
 import time
 
 import machine
@@ -43,6 +49,100 @@ T_OTA_STATUS = b"dust/esp32/ota/status"
 CAL_FILE = "cal.json"
 LAYOUT_FILE = "gates.json"        # last gate layout sent by the hub
 SERVO_PINS = (4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)   # same list as in hub/dustcontrol/config.py
+T_LOG = b"dust/esp32/log"
+T_CMD = b"dust/esp32/cmd"
+LOG_KEEP = 60                     # console lines kept in memory for the log topic
+LOG_LINE_MAX = 300                # longer lines are cut
+LOG_SEND_MAX = 10                 # lines published per pass of the main loop
+CRASH_FILE = "crash.txt"
+
+
+# ---------------------------------------------------------------- console over Wi-Fi
+class Log:
+    """The last console lines, numbered, so they can go to MQTT."""
+
+    def __init__(self, keep=LOG_KEEP):
+        self.keep = keep
+        self.lines = []                 # (n, uptime ms, text)
+        self.n = 0
+        self.sent = 0                   # number of the last line published
+
+    def add(self, text):
+        for line in text.split("\n"):
+            if not line:
+                continue
+            self.n += 1
+            self.lines.append((self.n, time.ticks_ms(), line[:LOG_LINE_MAX]))
+        if len(self.lines) > self.keep:
+            del self.lines[:len(self.lines) - self.keep]
+
+    def unsent(self, limit=LOG_SEND_MAX):
+        return [x for x in self.lines if x[0] > self.sent][:limit]
+
+
+log = Log()
+_print = print
+
+
+def print(*args, sep=" ", end="\n"):   # noqa: A001 -- every print of this program also goes to the log topic
+    _print(*args, sep=sep, end=end)
+    log.add(sep.join(str(a) for a in args))
+
+
+def print_exception(exc, prefix=""):
+    """Traceback to the console and to the log."""
+    try:
+        import io
+        buf = io.StringIO()
+        sys.print_exception(exc, buf)
+        text = buf.getvalue()
+    except Exception:
+        text = "%s: %s" % (type(exc).__name__, exc)
+    for line in text.split("\n"):
+        if line:
+            print(prefix + line)
+
+
+def save_crash(exc, fw):
+    """The program is about to stop: keep the traceback for the next start."""
+    try:
+        with open(CRASH_FILE, "w") as fh:
+            fh.write("version %s stopped:\n" % fw)
+            sys.print_exception(exc, fh)
+    except Exception:
+        pass
+
+
+def report_crash():
+    """After a restart: put the saved traceback of the previous run into the log."""
+    try:
+        with open(CRASH_FILE) as fh:
+            text = fh.read(2000)
+    except OSError:
+        return
+    for line in text.split("\n"):
+        if line:
+            print("previous run: " + line)
+    try:
+        import os
+        os.remove(CRASH_FILE)
+    except OSError:
+        pass
+
+
+RESET_CAUSES = {"PWRON_RESET": "power on", "HARD_RESET": "reset button / USB", "WDT_RESET": "watchdog (program hung)",
+                "DEEPSLEEP_RESET": "deep sleep", "SOFT_RESET": "restart by the program"}
+
+
+def reset_cause():
+    try:
+        cause = machine.reset_cause()
+    except (AttributeError, OSError):
+        return "?"
+    for name, text in RESET_CAUSES.items():
+        if getattr(machine, name, None) == cause:
+            return text
+    return str(cause)
 
 
 def check_layout(data):
@@ -174,7 +274,9 @@ class App:
         self.fw = ota.version()         # fingerprint of app.py + gates.py, reported to the hub in dust/esp32/info
         self.ota_note = ota_note        # e.g. "update failed (..), back to version .." -- sent once connected
         self.pending_ota = None
-        print("program version", self.fw)
+        self.pending_cmd = None
+        print("program version", self.fw, "| start:", reset_cause())
+        report_crash()
         self.layout, source = load_layout(), LAYOUT_FILE + " (from the hub)"
         if self.layout is None:
             self.layout, source = config_layout(), "config.py"
@@ -232,6 +334,9 @@ class App:
         if topic == T_OTA:
             self.pending_ota = bytes(msg)
             return
+        if topic == T_CMD:
+            self.pending_cmd = bytes(msg)
+            return
         if topic == T_TARGET:
             try:
                 data = json.loads(msg)
@@ -255,6 +360,7 @@ class App:
             c.subscribe(T_HB)
             c.subscribe(T_CONFIG)
             c.subscribe(T_OTA)
+            c.subscribe(T_CMD)
             c.publish(T_ONLINE, b"1", retain=True)
             c.publish(T_INFO, json.dumps(self.info()), retain=True)
             self.client, self.connected = c, True
@@ -295,8 +401,48 @@ class App:
                 return
             if self.dirty:
                 self.publish_state()
+            self.send_log()
         except OSError:
             self.drop()
+
+    def send_log(self, dump=False):
+        """Publish console lines not sent yet (dump: all kept lines again).  Never prints: no loops."""
+        for n, t, text in (log.lines if dump else log.unsent()):
+            msg = {"n": n, "up": t, "text": text}
+            if dump:
+                msg["dump"] = True
+            self.client.publish(T_LOG, json.dumps(msg))
+            if not dump:
+                log.sent = n
+
+    def handle_cmd(self, msg):
+        try:
+            cmd = json.loads(msg)
+        except ValueError:
+            return
+        if not isinstance(cmd, dict):
+            return
+        if cmd.get("log") == "dump" and self.connected:
+            try:
+                self.send_log(dump=True)
+            except OSError:
+                self.drop()
+        if cmd.get("restart"):
+            print("restart requested over MQTT")
+            self.restart()
+
+    def restart(self):
+        for name in self.hw.pins:
+            self.hw.detach(name)
+        if self.connected:
+            try:
+                self.send_log()
+                self.client.publish(T_ONLINE, b"0", retain=True)
+                self.client.disconnect()
+            except Exception:
+                pass
+        time.sleep_ms(300)
+        machine.reset()
 
     def drop(self):
         self.connected = False
@@ -308,6 +454,7 @@ class App:
     def publish_button(self, station):
         if isinstance(station, str):
             station = station.encode()
+        print("button:", station.decode(), "" if self.connected else "(not sent: no MQTT)")
         if self.connected:
             try:
                 self.client.publish(T_BUTTON + station, b"press")
@@ -398,15 +545,7 @@ class App:
             print("config: saved layout does not read back, keeping the current one")
             return
         print("config: new gate layout from the hub, restarting")
-        for name in self.hw.pins:
-            self.hw.detach(name)
-        try:
-            self.client.publish(T_ONLINE, b"0", retain=True)
-            self.client.disconnect()
-        except Exception:
-            pass
-        time.sleep_ms(300)
-        machine.reset()
+        self.restart()
 
     # ------------------------------------------------------------ program update from the hub
     def ota_status(self, text):
@@ -435,13 +574,7 @@ class App:
             self.ota_status("update failed: %s" % err)
             return
         self.ota_status("version %s installed, restarting" % ver)
-        try:
-            self.client.publish(T_ONLINE, b"0", retain=True)
-            self.client.disconnect()
-        except Exception:
-            pass
-        time.sleep_ms(300)
-        machine.reset()
+        self.restart()
 
     # ------------------------------------------------------------ main loop
     def run(self):
@@ -465,20 +598,23 @@ class App:
                 try:
                     self.handle_cal(parts, value)
                 except Exception as exc:    # an error in one command must not stop the controller
-                    import sys
-                    sys.print_exception(exc)
+                    print_exception(exc, "cal error: ")
             if self.pending_layout is not None:
                 msg, self.pending_layout = self.pending_layout, None
                 self.handle_layout(msg)
             if self.pending_ota is not None:
                 msg, self.pending_ota = self.pending_ota, None
                 self.handle_ota(msg)
+            if self.pending_cmd is not None:
+                msg, self.pending_cmd = self.pending_cmd, None
+                self.handle_cmd(msg)
             if self.jog_release is not None and time.ticks_diff(time.ticks_ms(), self.jog_release[1]) >= 0:
                 self.bank.release(self.jog_release[0])
                 self.jog_release = None
             if self.pending_target is not None:
                 names, self.pending_target = self.pending_target, None
                 if self.bank.normalize(names) != self.bank.target or not self.bank.settled:
+                    print("target: open", ", ".join(self.bank.normalize(names)))
                     self.bank.set_target(names)
             time.sleep_ms(20)
 
@@ -490,7 +626,13 @@ def main(watchdog=None, ota_note=None):
         wdt = watchdog
     elif config.USE_WDT:
         wdt = machine.WDT(timeout=60000)
-    App(ota_note).run()
+    fw = "?"
+    try:
+        fw = ota.version()
+        App(ota_note).run()
+    except Exception as exc:            # the loader restarts the board; the traceback is reported after that
+        save_crash(exc, fw)
+        raise
 
 
 if __name__ == "__main__":

@@ -49,6 +49,11 @@ the loader counts the starts and runs it under a watchdog, and only a successful
 A crash, a hang or three starts without the broker put the `.bak` files back. The version is the first 12 hex digits
 of the SHA-256 of `app.py` + `gates.py` (line endings ignored), computed the same way on both sides.
 
+The console needs no cable either: every line the program prints also goes to `dust/esp32/log` (the last 60 are
+kept in memory, so lines printed before the broker connection are not lost), and the hub writes them into its own
+log. A crash is saved to `crash.txt` on the board and reported after the restart, together with the reset cause
+(power on, watchdog, ...).
+
 **Plugs.** Shelly Plug PM Gen3 meters report each machine's power. A machine is running above `start_w` and
 stopped below `stop_w` (hysteresis, with short delays). An optional relay plug switches the vacuum.
 
@@ -73,6 +78,8 @@ and a random token to the gate controller, which acknowledges it; the token lets
 | `dust/esp32/info` | controller → | `{"mac": ..., "channel": ..., "fw": <version>}` for the remotes and updates (retained) |
 | `dust/esp32/ota` | hub → controller | update: `{"port": 8080, "version": ..., "files": [{"name", "size", "sha256"}]}` |
 | `dust/esp32/ota/status` | controller → | `{"text": "downloading …" / "update failed: …" / "updated, running version …", "fw": ...}` (retained) |
+| `dust/esp32/log` | controller → | `{"n": 12, "up": 5321, "text": "..."}`: every console line; `"dump": true` on lines resent on request |
+| `dust/esp32/cmd` | → controller | `{"log": "dump"}` (resend the last 60 lines), `{"restart": true}` |
 | `dust/esp32/config` | hub → controller | gate names and pins from `config.yaml` (retained) |
 | `dust/esp32/hb` | controller ↔ itself | heartbeat through the broker, detects dead connections |
 | `dust/button/<bench>` | controller → hub | `press` (remote or wired button) |
@@ -89,8 +96,8 @@ Watch everything: `mosquitto_sub -h localhost -u dust -P '<password>' -v -t '#'`
 ## Tests
 
 ```bash
-cd hub && python3 -m unittest discover -s tests          # 56 tests: logic, MQTT, screen, statistics, updates
-python3 -m unittest discover -s firmware/tests           # 18 tests: controller, remote and Wi-Fi updates on fake MicroPython
+cd hub && python3 -m unittest discover -s tests          # 57 tests: logic, MQTT, screen, statistics, updates
+python3 -m unittest discover -s firmware/tests           # 22 tests: controller, remote, Wi-Fi updates and console
 ```
 
 The hub tests run the real gate logic from the firmware (`gates.py`) on a fake bus with fake plugs, so the whole

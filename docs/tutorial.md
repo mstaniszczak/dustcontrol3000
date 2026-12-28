@@ -200,7 +200,8 @@ After a few seconds the hub shows `ESP OK` at the bottom. The hub has sent its g
 and restarts once by itself. Until the gates are calibrated nothing moves.
 
 Watch what the controller prints: `python -m mpremote connect <port> repl` (exit with Ctrl+]). Note the MAC
-address it prints at boot, you need it for the remotes.
+address it prints at boot, you need it for the remotes. Later the same output is available over Wi-Fi, on the Pi:
+`python3 tools/esp_log.py`.
 
 ## 10. Shelly plugs
 
@@ -306,7 +307,8 @@ Then switch on a real machine. Live log: `journalctl -u dust-control -f`.
 | Two machines on, suction weak | expected: both gates stay open; the alarm reminds you |
 | `ESP32: USB FLASH ONCE FOR UPDATES` | the controller runs firmware from before Wi-Fi updates: `python firmware/flash.py controller` once |
 | `ESP32 UPDATE FAILED: …` | the text says why (checksum, no space, network); the old program keeps running. Try again from ALARMS |
-| ESP32 went back to the previous version after an update | the new one crashed or did not reach the broker three starts in a row: see the hub log and the controller's REPL |
+| ESP32 went back to the previous version after an update | the new one crashed or did not reach the broker three starts in a row: see `tools/esp_log.py` and the hub log |
+| Anything odd on the gate controller | its console over Wi-Fi: `python3 tools/esp_log.py` (last 60 lines, then live; a crash shows as `previous run: …`); `--restart` restarts it |
 
 Still stuck? Watch the MQTT traffic: `mosquitto_sub -h localhost -u dust -P '<password>' -v -t '#'`, and open an
 issue with the log.
@@ -327,6 +329,11 @@ What is updated is the program (`app.py`, `gates.py`). The small loader (`main.p
 your `config.py` stay as they are, so a bad version can never lock you out: the new version runs on trial, and if it
 crashes or does not reach the broker within three starts, the loader puts the previous one back. The calibration
 (`cal.json`) and gate layout are kept.
+
+**Its console, over Wi-Fi:** `python3 tools/esp_log.py` on the Pi shows the last 60 lines the controller printed and
+then follows it live, like the USB REPL. `--restart` restarts the controller and shows its start. The lines are also
+in the hub's log (`journalctl -u dust-control | grep esp32:`), and a crash of the controller's program appears there
+after its automatic restart.
 
 The very first time, the ESP32 needs one USB flash (`python firmware/flash.py controller`) — older firmware cannot
 update itself; the footer says `ESP32: USB FLASH ONCE FOR UPDATES`. A USB flash still works at any time and clears

@@ -37,7 +37,8 @@ this repository, parametric and tested, so you can adapt it to your own shop.
 - **Easy setup:** one-line installer for the Raspberry Pi, a flashing script for the ESP32 that asks for your
   Wi-Fi, and all shop settings — machines, gates, pins — in one YAML file.
 - **USB once:** after the first flash the gate controller is updated over Wi-Fi from the hub (hold the knob on the
-  ALARMS screen), with checksums and automatic rollback, so it can stay in its box.
+  ALARMS screen), with checksums and automatic rollback, and its console is readable over Wi-Fi too, so it can
+  stay in its box.
 - **Open protocol:** everything talks MQTT, so Home Assistant or Node-RED can watch and control it.
 
 ## How it works

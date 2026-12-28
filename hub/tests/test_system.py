@@ -898,6 +898,16 @@ class TestEspUpdate(unittest.TestCase):
         finally:
             server.shutdown()
 
+    def test_esp32_console_goes_to_the_hub_log(self):
+        w = self.world()
+        with self.assertLogs(level="INFO") as cm:
+            w.ota.client.publish("dust/esp32/log", json.dumps({"n": 7, "up": 1200, "text": "cal: drill 1500"}))
+            w.ota.client.publish("dust/esp32/log", json.dumps({"n": 7, "up": 1200, "text": "old", "dump": True}))
+            w.ota.client.publish("dust/esp32/log", "not json")
+            w.run(0.3)
+        lines = [r.getMessage() for r in cm.records if r.getMessage().startswith("esp32:")]
+        self.assertEqual(lines, ["esp32: cal: drill 1500"])
+
     def test_config(self):
         self.assertEqual(make_cfg().firmware["esp32_update"], "manual")
         raw = copy.deepcopy(RAW)
