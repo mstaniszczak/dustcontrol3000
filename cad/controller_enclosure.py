@@ -24,7 +24,7 @@ PRINT ORIENTATION (no supports; the USB window is a 13 mm bridge)
   The exported STL/STEP files are already turned this way.
 
 BOARD_* / USB_* / SLOTS are nominal: MEASURE your perfboard, your header stack and your cables.
-Run `python controller_enclosure.py` (prints sizes + self-test; --export writes the print files) or open in CQ-editor (F5).
+Run `python controller_enclosure.py` (prints sizes + self-test and writes the print files; --no-export: test only) or open in CQ-editor (F5).
 """
 import sys
 from itertools import combinations
@@ -36,7 +36,7 @@ from cadquery import exporters
 EXPLODED = False
 EXPLODE_MM = 30.0
 SHOW_REFS = True             # reference perfboard / ESP32 / plugs
-EXPORT = '--export' in sys.argv   # or True: exports STL + STEP to ../stl/controller_enclosure/
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False or --no-export: off)
 RUN_CHECKS = False           # True: self-test inside CQ-editor
 
 # ---------------- PERFBOARD "5 x 7 cm" ----------------
@@ -72,7 +72,7 @@ FLOOR_T = 2.4
 LID_T = 2.4
 CORNER_R = 4.0
 POST = 7.5                   # corner post, square, from the inner corner
-CLAMP_BOSS_X = 7.0
+CLAMP_BOSS_X = 7.4          # >= insert hole + 2 x 1.5 mm wall
 CLAMP_BOSS_Y = 14.0
 CLAMP_Y = -12.0              # clamp centre vs board centre line (below the USB window)
 CLAMP_NOSE = 3.0
@@ -89,7 +89,7 @@ EAR_W = 18.0
 EAR_T = 3.0
 EAR_HOLE_D = 4.5
 M3_HOLE_D = 3.4
-M3_INSERT_PILOT_D = 4.0      # adjust to the actual brass insert
+M3_INSERT_PILOT_D = 4.4      # heat-set insert M3 x 5 x 5 (outer d 5): pick it with insert_fit_test.stl
 M3_INSERT_DEPTH = 5.5
 
 HERE = Path(__file__).resolve().parent if '__file__' in globals() else Path.cwd()

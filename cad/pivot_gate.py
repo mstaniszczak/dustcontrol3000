@@ -1,4 +1,4 @@
-"""Dust Control 3000 -- enclosed PIVOT blast gate for a DS3218MG servo, 50 mm drain pipe.
+"""Dust Control 3000 -- enclosed PIVOT blast gate for a standard-size servo, 50 mm drain pipe.
 
 Idea: a flat plate with a hole swings on the servo axis between two flat faces.  The plate ALWAYS
 covers the pipe bore region, either with its hole (open) or with its solid part (closed), so there is no
@@ -24,8 +24,14 @@ ASSEMBLY
   5. Calibrate open / closed in software (about 50 deg apart).  The cavity ends are NOT meant as stops.
 The VACUUM side does not matter mechanically; the plate seals on whichever face the vacuum pulls it to.
 
+PIPE SIZE: only 50 mm so far (PIPE_PRESETS).  At 75 mm the low dust pits run into the housing screws (the
+self-test says where), and 110 mm does not fit a 256 mm bed: use the slide gates for bigger pipe.
+SERVO = 'AUTO' picks the first of SERVO_MODELS that can swing the plate open against VACUUM_KPA (the plate is
+pressed onto the housing face; FRICTION, at PIVOT_R) with SERVO_MARGIN to spare: the DS3218MG at 50 mm.  A bigger
+pipe would get the DS3235 (same standard size, 25T spline, 5 V); set a model name to force one.
+
 Every DS_* value is nominal (same as gates.py).  MEASURE DS_HORN_FACE_FROM_EAR on your servo.
-Run `python pivot_gate.py` (sizes + self-test; --export writes the print files) or open in CQ-editor.
+Run `python pivot_gate.py` (sizes + self-test, writes the print files; --no-export: test only) or open in CQ-editor.
 """
 import math
 import sys
@@ -36,12 +42,19 @@ from cadquery import exporters
 # ---------------- USER SWITCHES ----------------
 PLATE_ANGLE = 0.0            # view only: 0 = open ... SWING_DEG = closed
 SHOW_REFS = True
-EXPORT = '--export' in sys.argv   # or True: writes STL + STEP to ../stl/pivot/
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False or --no-export: off)
 RUN_CHECKS = False
 
 # ---------------- PIPE (same as gates.py) ----------------
-PIPE_OD = 50.0
-PIPE_ID = 46.4
+PIPE = 'DRAIN50'
+if '--pipe' in sys.argv[:-1]:
+    PIPE = sys.argv[sys.argv.index('--pipe') + 1].upper()
+PIPE_PRESETS = {             # (pipe outer d, pipe inner d, servo axis -> pipe axis)
+    'DRAIN50': (50.0, 46.4, 60.0),
+}
+PIPE_OD, PIPE_ID, PIVOT_R = PIPE_PRESETS[PIPE]
+PIPE_TAG = '' if PIPE == 'DRAIN50' else '_%d' % round(PIPE_OD)
+BED_SIZE = 256.0             # printer bed; the self-test fails if a part is larger
 SOCKET_DIAMETER_CLEARANCE = 0.3   # chosen with the numbered fit rings (pipe_fit_test.py) on real pipes; was 0.6
 SOCKET_DEPTH = 20.0
 SOCKET_WALL = 3.0
@@ -52,6 +65,8 @@ DS_BODY_W = 20.0
 DS_BODY_H = 38.0
 DS_EAR_SPAN = 54.0
 DS_EAR_T = 2.6
+DS_EAR_RIB_W = 1.34          # stiffening rib on the shaft side of each ear, between its two holes (measured)
+DS_EAR_RIB_H = 2.0           # it stands this far off the ear face: the seat gets a groove for it
 DS_EAR_BELOW_TOP = 8.5       # case top -> ear face on the shaft side.  MEASURE
 DS_HOLE_SPACING = 49.5
 DS_HOLE_DY = 10.0
@@ -60,15 +75,32 @@ DS_TURRET_D = 13.0
 DS_TURRET_H = 2.5
 DS_HORN_FACE_FROM_EAR = 17.0 # ear face (shaft side) -> outer face of the round horn pushed fully on.  MEASURE
 DS_HORN_D = 25.0             # round 25T horn, d <= 25
-DS_HORN_T = 2.5
-DS_HORN_SCREW_R = 7.5
-DS_HORN_SCREW_PILOT_D = 1.7
+DS_HORN_T = 2.2              # measured at the screw holes
+DS_HORN_SCREW_R = 7.2        # 14.4 mm centre to centre (measured)
+DS_HORN_SCREW_PILOT_D = 1.9  # DS kit horn screws (soft, ~2 mm): 1.7 was too tight
 DS_EAR_SCREW_PILOT_D = 3.2    # M3 screw passes below the insert
 DS_FIT = 0.3                 # per side, servo body in the tower window
+VACUUM_KPA = 20.0            # worst case for picking the servo: a shop vacuum against a closed gate
+FRICTION = 0.5               # plate on the housing face with some dust: pessimistic on purpose
+SERVO_MARGIN = 1.2           # stall torque at 5 V must be this many times the worst case
+SERVO = 'AUTO'               # 'AUTO' or one of SERVO_MODELS
+SERVO_MODELS = {             # model: (stall torque kg*cm at 5 V, case height mm) -- 40 x 20 mm, 25T, same ears
+    'DS3218': (19.0, 38.0),
+    'DS3235': (29.0, 38.5),
+}
+TORQUE_NEEDED = FRICTION * VACUUM_KPA * 1e3 * math.pi * (PIPE_ID / 2000.0) ** 2 * PIVOT_R / 1000.0 / 9.81 * 100
+SERVO_CHOICE = SERVO
+for SERVO in (SERVO_MODELS if SERVO_CHOICE.upper() == 'AUTO' else [SERVO_CHOICE.upper()]):
+    if SERVO_CHOICE.upper() != 'AUTO' or SERVO_MODELS[SERVO][0] >= SERVO_MARGIN * TORQUE_NEEDED:
+        break
+else:
+    raise SystemExit('No servo in SERVO_MODELS can open this pivot gate: %.1f kg*cm x %.1f needed' % (TORQUE_NEEDED, SERVO_MARGIN))
+SERVO_TORQUE, DS_BODY_H = SERVO_MODELS[SERVO]
+SERVO_NAME = SERVO
 HORN_FLOAT = 0.5             # horn sits this much short of "fully on", so the servo never presses the plate down
 
 # ---------------- GATE ----------------
-PIVOT_R = 60.0               # servo axis -> pipe axis
+# PIVOT_R (servo axis -> pipe axis) comes with the pipe preset above
 SEAL_OVERLAP = 5.0           # plate overlaps the bore edge by this much, all round, open and closed
 PLATE_T = 3.0
 PLATE_AXIAL_PLAY = 0.3       # total, with the joints closed flush; +0.2 if the gasket cords do not give (0.3 ... 0.5)
@@ -87,7 +119,7 @@ HOUSE_GROOVE_D = 1.65        # and GASKET_GROOVE_DEPTH in gates.py; pick the wid
 HOUSE_GROOVE_BLEND = 6.0     # radius that blends the detour around the low pits into the arc
 SCREW_OFF = HOUSE_GROOVE_IN + HOUSE_GROOVE_W + 1.0 + 3.4 / 2     # screw axis from the cavity edge (5.9)
 SCREW_HOLE_D = 3.4
-M3_INSERT_PILOT_D = 4.0      # adjust to the actual brass insert
+M3_INSERT_PILOT_D = 4.4      # heat-set insert M3 x 5 x 5 (outer d 5): pick it with insert_fit_test.stl
 M3_INSERT_DEPTH = 5.5
 SCREW_BOSS_D = 8.5
 SCREW_BOSS_H = 6.0
@@ -121,7 +153,7 @@ HOUSE_HALF = CAV_HALF + SUMP_DEG                                               #
 PORT_SCREW_X = PORT_L / 2 + PORT_GROOVE_GAP + PORT_GROOVE_W + 2.0 + 3.0        # lid screw from the port centre
 PORT_HALF_L = PORT_SCREW_X + 4.0                                               # pad = lid outline, half length
 PORT_HALF_W = PORT_W / 2 + PORT_GROOVE_GAP + PORT_GROOVE_W + 2.5               # half width
-LOW_DEG = 36.0                                                                 # low pits: angle from the pipe axis
+LOW_DEG = 36.0 if ALPHA + 6.5 <= 36.0 else ALPHA + 8.0                         # low pits: angle from the pipe axis, past the plate edge
 Z_CAV0, Z_CAV1 = -CAV_H / 2, CAV_H / 2
 Z_BASE0 = Z_CAV0 - BASE_T
 Z_PAD = Z_BASE0 - PORT_PAD_H                                                   # pad top (lid seat), base outer side
@@ -166,7 +198,7 @@ def _in_pad(x, y, grow=0.0):
     return False
 
 HERE = Path(__file__).resolve().parent if '__file__' in globals() else Path.cwd()
-OUT = HERE.parent / 'stl' / 'pivot'
+OUT = HERE.parent / 'stl' / ('pivot' + PIPE_TAG)
 
 
 # ====================== helpers ======================
@@ -289,6 +321,8 @@ def make_cover():
               .workplane(offset=r_h - r_w).circle(r_w).loft(combine=True))
     p = p.cut(cyl(r_w, z_win - 0.01, Z_EAR + 1))
     p = p.cut(bx(-r_w, r_w, SERVO_Y0 - DS_FIT, SERVO_Y1 + DS_FIT, z_win, Z_EAR + 1))      # body window
+    for ya, yb in ((SERVO_YC - DS_EAR_SPAN / 2 - 0.6, SERVO_Y0 + 0.5), (SERVO_Y1 - 0.5, SERVO_YC + DS_EAR_SPAN / 2 + 0.6)):
+        p = p.cut(bx(-DS_EAR_RIB_W / 2 - 0.35, DS_EAR_RIB_W / 2 + 0.35, ya, yb, Z_EAR - DS_EAR_RIB_H - 0.4, Z_EAR + 1))
     for x, y in EAR_HOLES:
         p = p.cut(cyl(DS_EAR_SCREW_PILOT_D / 2, Z_EAR - 9, Z_EAR + 1, x, y))
         p = p.cut(cyl(M3_INSERT_PILOT_D / 2, Z_EAR - M3_INSERT_DEPTH, Z_EAR + 1, x, y))
@@ -308,6 +342,8 @@ def make_plate():
 def servo_ref():
     s = bx(-DS_BODY_W / 2, DS_BODY_W / 2, SERVO_Y0, SERVO_Y1, Z_CASE, Z_CASE + DS_BODY_H)
     s = s.union(bx(-DS_BODY_W / 2, DS_BODY_W / 2, SERVO_YC - DS_EAR_SPAN / 2, SERVO_YC + DS_EAR_SPAN / 2, Z_EAR, Z_EAR + DS_EAR_T))
+    for ya, yb in ((SERVO_YC - DS_EAR_SPAN / 2, SERVO_Y0 + 0.01), (SERVO_Y1 - 0.01, SERVO_YC + DS_EAR_SPAN / 2)):
+        s = s.union(bx(-DS_EAR_RIB_W / 2, DS_EAR_RIB_W / 2, ya, yb, Z_EAR - DS_EAR_RIB_H, Z_EAR + 0.01))   # ear ribs
     s = s.union(cyl(DS_TURRET_D / 2, Z_CASE - DS_TURRET_H, Z_CASE + 0.01))
     horn = cyl(DS_HORN_D / 2, Z_PLATE_TOP + HORN_FLOAT, Z_PLATE_TOP + HORN_FLOAT + DS_HORN_T)
     horn = horn.union(cyl(4.5, Z_PLATE_TOP + HORN_FLOAT + DS_HORN_T - 0.01, Z_CASE - DS_TURRET_H))
@@ -345,6 +381,8 @@ def run_checks(tol=0.05):
     ok, bad = [], []
     def note(c, msg):
         (ok if c else bad).append(msg)
+    big = max((max(p.val().BoundingBox().xlen, p.val().BoundingBox().ylen), n) for n, p in PRINTABLES.items())
+    note(big[0] <= BED_SIZE, 'every part fits the %g mm bed (largest: %s, %.0f mm)' % (BED_SIZE, big[1], big[0]))
     for n, p in PRINTABLES.items():
         v = p.val()
         note(len(v.Solids()) == 1 and v.isValid(), 'part %s is one valid solid' % n)
@@ -545,6 +583,9 @@ def sizes():
           % (bb.xlen, bb.ylen, Z_COVER1 - Z_BASE0, Z_EAR - Z_BASE0))
     print('            swing %.1f deg open -> closed | plate R %.0f mm, %.0f deg wide | pivot %.0f mm from the pipe axis'
           % (SWING_DEG, PLATE_R, SWING_DEG + 2 * ALPHA, PIVOT_R))
+    print('            pipe %s | SERVO %s (%.0f kg*cm at 5 V, %s): needs about %.1f kg*cm against %g kPa -> %.1f x margin'
+          % (PIPE, SERVO_NAME, SERVO_TORQUE, 'automatic pick' if SERVO_CHOICE.upper() == 'AUTO' else 'forced',
+             TORQUE_NEEDED, VACUUM_KPA, SERVO_TORQUE / TORQUE_NEEDED))
     for n, p in PRINTABLES.items():
         b = p.val().BoundingBox()
         print('            %-13s %5.0f x %5.0f x %4.1f mm' % (n, b.xlen, b.ylen, b.zlen))

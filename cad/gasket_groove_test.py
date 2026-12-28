@@ -15,6 +15,7 @@ blunt tool and keeps it there when the coupon is turned upside down and tapped o
 
 Run:  python gasket_groove_test.py     (writes stl/test_coupons/gasket_groove_test.stl)   or open it in CQ-editor.
 """
+import sys
 from pathlib import Path
 
 import cadquery as cq
@@ -25,7 +26,7 @@ LENGTH = 22.0                # groove length
 PITCH = 7.0
 THICK = 5.0                  # two 1.5 mm grooves back to back need >= 2 mm between them
 MARGIN = 5.0
-EXPORT = True
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False: off)
 
 HERE = Path(__file__).resolve().parent if '__file__' in globals() else Path.cwd()
 
@@ -48,7 +49,9 @@ def make_coupon():
 
 coupon = make_coupon()
 
-if __name__ == '__main__' and EXPORT:
+if 'show_object' in globals():
+    show_object(coupon, name='gasket_groove_test')
+if EXPORT and (__name__ == '__main__' or 'show_object' in globals()):
     out = HERE.parent / 'stl' / 'test_coupons'
     out.mkdir(exist_ok=True, parents=True)
     assert THICK - 2 * DEPTH >= 2.0
@@ -56,5 +59,3 @@ if __name__ == '__main__' and EXPORT:
     cq.exporters.export(coupon, str(out / 'gasket_groove_test.step'))
     cq.exporters.export(coupon, str(out / 'gasket_groove_test.stl'))
     print('gasket_groove_test: %.0f x %.0f x %.0f mm, %.1f cm3' % (bb.xlen, bb.ylen, bb.zlen, coupon.val().Volume() / 1000))
-elif 'show_object' in globals():
-    show_object(coupon, name='gasket_groove_test')

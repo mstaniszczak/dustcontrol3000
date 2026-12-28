@@ -10,7 +10,7 @@ in the shop.
 [9. Flash the controller](#9-flash-the-gate-controller) · [10. Shelly plugs](#10-shelly-plugs) ·
 [11. Power thresholds](#11-power-thresholds) · [12. Calibration](#12-calibrate-the-gates) ·
 [13. Remotes](#13-bench-remotes) · [14. Vacuum](#14-vacuum) · [15. Test run](#15-test-run) ·
-[16. Troubleshooting](#16-troubleshooting)
+[16. Troubleshooting](#16-troubleshooting) · [17. Updates](#17-updates)
 
 ## 1. Plan your system
 
@@ -21,8 +21,9 @@ Draw your shop and answer three questions:
 2. **Which benches get a gate?** Hand-work spots (sanding, planing, carving) are switched with a remote, the hub
    button or the knob. One of them becomes the **idle gate**, open whenever nothing runs, so the vacuum never
    pulls against closed gates.
-3. **Which gate type for each branch?** Butterfly (MG90S, compact, fine dust), slide (DS3218, open bore, chips
-   and shavings) or pivot (DS3218, flat housing). See the table in [bom.md](bom.md#gates-one-row-per-gate).
+3. **Which gate type for each branch?** Butterfly (MG90S, compact, fine dust, not completely tight), slide
+   (DS3218, open bore, chips and shavings), open slide (DS3218, small housing, the blade comes out of it) or pivot
+   (DS3218, flat housing). See the table in [bom.md](bom.md#gates-one-row-per-gate).
 
 Up to 7 gates fit on the screen; the ESP32 has 15 usable servo pins. Keep the pipe runs short and use as few
 sharp bends as possible: a shop vacuum loses suction quickly in long, narrow pipes.
@@ -44,13 +45,17 @@ Print the small test pieces first; [printing.md](printing.md#print-these-first) 
 
 1. **Pipe fit rings** (`stl/pipe_fit_test/pipe_fit_set_all.stl`): push each ring onto the bare end of your pipe.
    The right one goes on by hand with light, even friction and does not fall off when you shake the pipe. If it is
-   not ring 0.3, set `SOCKET_DIAMETER_CLEARANCE` in `cad/gates.py` and `cad/pivot_gate.py`.
+   not ring 0.3, set `SOCKET_DIAMETER_CLEARANCE` in `cad/gates.py`, `cad/open_slide_gate.py` and `cad/pivot_gate.py`.
 2. **Gasket groove coupon** (`stl/test_coupons/gasket_groove_test.stl`): press 1.75 mm TPU filament into each
    groove; use the narrowest one where it stays in.
-3. **Servo dimensions:** compare your servos with the `SERVO_*` (MG90S) and `DS_*` (DS3218) values in the
+3. **Insert holes** (`stl/test_coupons/insert_fit_test.stl`): melt an M3 heat-set insert into each hole; take the
+   one that goes in with light pressure and does not turn when a screw is tightened. If it is not 4.4 mm (3
+   notches), set `M3_INSERT_PILOT_D` in every script in `cad/` (they all have the same setting).
+4. **Servo dimensions:** compare your servos with the `SERVO_*` (MG90S) and `DS_*` (DS3218) values in the
    scripts. The horn height (`SERVO_HORN_FACE_FROM_EAR`) varies most between makers.
 
-If anything changed, regenerate: `pip install -r cad/requirements.txt`, then `python cad/build_all.py`.
+If anything changed, regenerate: create the Python environment once (`cad\setup_venv.bat` on Windows,
+`bash cad/setup_venv.sh` on Linux / macOS), then run `cad/build_all.py` with `.venv`'s Python.
 
 ## 4. Print and assemble the gates
 
@@ -81,6 +86,31 @@ stay there without glue. Butt the ends together without overlapping.
    centre screw through the hub.
 4. Drop the cap with the servo onto the pinion tenon, 3 × M3×8.
 5. Mount the gate with the clean-out cap facing **down**; open it only with the vacuum off.
+
+### Open slide gate
+
+1. Cord rings into the grooves around the bore in the base and the roof (a drop of CA glue at the joint).
+2. Stack base (grooved face up) → the two frame rails → blade with its rack (the small tab on its plain edge goes into
+   the pocket of the straight rail: it stops the blade at both ends, so it cannot slide out) and the pinion → roof,
+   6 × M3×16. The screw through the straight rail right behind the tab is the closed-side end stop.
+3. Screw the round horn from the servo kit onto the end of the pinion shaft that sticks out of the roof (2–4 small
+   self-tapping screws; no centre screw). On the bench: servo through the cap window, 4 ear screws.
+   (With `DRIVE = 'SPLINE'` there is no horn: the pinion goes straight onto the servo shaft.)
+4. Move the servo to the middle of its range (connect it and jog it from the calibration screen) and slide the
+   blade half open. Lower the cap with the servo straight down so the servo spline goes into the horn (spline
+   version: press it down so the spline cuts into the socket), and pull it home with 4 × M3×8. The servo lies under the housing, pointing away from the blade exit.
+5. Wiring: screw the junction box (`wago_box`) to the wall next to the gate, or stick the tape version on with
+   double-sided foam tape (clean, dry wall). Cut the plug off the servo cable and
+   lay it into the notch at the lid end of the box; the cable from the controller goes into the notch at the other
+   end. Put a zip tie round each cable through the tunnel under the little bridge behind its notch, join the wires
+   with the three WAGO 221-2411 (signal, +5 V, GND) and slide the lid in from the servo end until its hook snaps
+   behind the end wall; it also closes both notches. To open, lift the tab at the end of the lid and slide it out.
+6. Leave free space on both blade sides of the gate: open, the blade sticks out about one pipe diameter on the
+   exit side (44 mm at 50 mm pipe, 68 mm at 75, 98 mm at 110); closed, the window end sticks out on the other side
+   (46 / 70 / 100 mm) and the other end of the blade stays inside the housing. Keep fingers away from it while the system is powered.
+7. Changing the blade without opening the housing: take the cap with the servo off (4 × M3×8; the pinion then turns
+   freely), take out the end-stop screw behind the tab and slide the blade out through the tip end (the window end).
+   New blade in the same way, end-stop screw back, then the servo as in step 4 and calibrate again.
 
 ### Pivot gate
 
@@ -163,7 +193,8 @@ On your computer, with the ESP32 on USB:
 
    The first time it asks for your Wi-Fi name and password, the Pi's IP address and the broker password, and saves
    them in `firmware/gate-controller/config.py`. It then erases the board, writes MicroPython, uploads the program
-   and installs the MQTT library. Later updates: `python firmware/flash.py controller`.
+   and installs the MQTT library. This is the only time the controller needs USB: later versions go to it over
+   Wi-Fi from the hub ([17. Updates](#17-updates)), so it can live in its box with the gates wired up.
 
 After a few seconds the hub shows `ESP OK` at the bottom. The hub has sent its gate list; the controller stores it
 and restarts once by itself. Until the gates are calibrated nothing moves.
@@ -212,7 +243,8 @@ open, `SAVE AS OPEN`, to just closed (touching the gasket, not forcing it), `SAV
 `TEST OPEN` / `TEST CLOSED`. Step by step, with pictures: [operation.md](operation.md#calibrating-a-gate).
 
 Start every servo from the middle and approach the ends in small steps: a DS3218 is strong enough to break a
-printed part. When all gates are calibrated, hold on the header to return to AUTO: the `GATE NOT CALIBRATED`
+printed part. Open slide gate with the two-colour blade: save each end where its white mark shows in full right at
+the housing edge; later, a mark that does not show at an end means the gate did not get there. When all gates are calibrated, hold on the header to return to AUTO: the `GATE NOT CALIBRATED`
 alarm disappears and the idle gate opens.
 
 ## 13. Bench remotes
@@ -272,6 +304,31 @@ Then switch on a real machine. Live log: `journalctl -u dust-control -f`.
 | Butterfly rotor too stiff for the MG90S | ease the shaft (or raise `ROTOR_SHAFT_UNDERSIZE` and reprint the rotor) |
 | Remote: 3 quick blinks | no acknowledgement: wrong `--hub-mac`, controller off, or out of range |
 | Two machines on, suction weak | expected: both gates stay open; the alarm reminds you |
+| `ESP32: USB FLASH ONCE FOR UPDATES` | the controller runs firmware from before Wi-Fi updates: `python firmware/flash.py controller` once |
+| `ESP32 UPDATE FAILED: …` | the text says why (checksum, no space, network); the old program keeps running. Try again from ALARMS |
+| ESP32 went back to the previous version after an update | the new one crashed or did not reach the broker three starts in a row: see the hub log and the controller's REPL |
 
 Still stuck? Watch the MQTT traffic: `mosquitto_sub -h localhost -u dust -P '<password>' -v -t '#'`, and open an
 issue with the log.
+
+## 17. Updates
+
+**Hub:** `bash ~/dustcontrol3000/hub/install.sh --update` pulls the latest version from GitHub, keeps your
+`config.yaml` and the statistics, and restarts the service.
+
+**Gate controller, over Wi-Fi:** the update brings the hub's copy of `firmware/gate-controller` with it. When the
+version the ESP32 reports differs from it, the footer shows `ESP32 UPDATE: SEE ALARMS` (blue). Stop the vacuum, open
+the ALARMS screen and **hold** the knob: the hub serves the program files, the ESP32 downloads them, checks their
+size and SHA-256, restarts and reports back (`ESP32 UPDATED`). The same from the Pi's shell:
+`python3 tools/update_esp.py`. With `firmware: esp32_update: auto` in `config.yaml` the hub does it by itself when
+the shop is idle.
+
+What is updated is the program (`app.py`, `gates.py`). The small loader (`main.py`), the update code (`ota.py`) and
+your `config.py` stay as they are, so a bad version can never lock you out: the new version runs on trial, and if it
+crashes or does not reach the broker within three starts, the loader puts the previous one back. The calibration
+(`cal.json`) and gate layout are kept.
+
+The very first time, the ESP32 needs one USB flash (`python firmware/flash.py controller`) — older firmware cannot
+update itself; the footer says `ESP32: USB FLASH ONCE FOR UPDATES`. A USB flash still works at any time and clears
+any half-finished update. Bench remotes are updated by USB only (`flash.py remote`).
+

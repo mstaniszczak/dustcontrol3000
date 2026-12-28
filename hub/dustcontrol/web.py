@@ -1,5 +1,6 @@
 """Small read-only statistics web page: http://<pi address>:8080
-No JavaScript; preset ranges or any two dates."""
+No JavaScript; preset ranges or any two dates.
+The same server hands the gate controller its program files for updates over Wi-Fi: /fw/app.py, /fw/gates.py."""
 import datetime as dt
 import html
 import threading
@@ -74,11 +75,23 @@ def render(stats, cfg, query):
     return "".join(out)
 
 
-def start(stats, cfg, port):
+def start(stats, cfg, port, firmware=None):
+    """Serve the statistics page (stats may be None: no page) and/or the ESP32 program files (firmware)."""
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlparse(self.path)
-            if url.path not in ("/", "/index.html"):
+            if url.path.startswith("/fw/") and firmware is not None:
+                body = firmware.get(url.path[4:])
+                if body is None:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if stats is None or url.path not in ("/", "/index.html"):
                 self.send_error(404)
                 return
             try:
@@ -96,5 +109,5 @@ def start(stats, cfg, port):
             pass
 
     server = ThreadingHTTPServer(("0.0.0.0", int(port)), Handler)
-    threading.Thread(target=server.serve_forever, name="stats-web", daemon=True).start()
+    threading.Thread(target=server.serve_forever, name="web-%d" % int(port), daemon=True).start()
     return server

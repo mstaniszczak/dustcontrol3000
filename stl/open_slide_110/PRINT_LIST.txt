@@ -1,0 +1,14 @@
+Dust Control 3000 -- open slide gate, pipe 110 mm (one of each)
+
+  open_slide_base.stl        inner (blade) face on the bed
+  open_slide_frame_straight.stl flat (rail on the plain side)
+  open_slide_frame_pinion.stl flat (rail around the pinion)
+  open_slide_roof.stl        inner (blade) face on the bed
+  open_slide_blade.stl       flat, one colour (or laser-cut from acrylic: open_slide_blade.dxf, see BLADE_THICK)
+  open_slide_pinion.stl      gear on the bed, shaft up (HORN: the kit horn screws onto the shaft end, 2-4 screws ~2 mm)
+  open_slide_servo_cap.stl   top face on the bed
+  open_slide_blade_black.stl two colours instead of open_slide_blade: load together with the next file as ONE object
+  open_slide_blade_marks.stl ... white: marks that show only at fully open / fully closed
+  open_slide_blade.dxf       blade outline for a laser cutter (instead of printing it)
+
+  not printed: DS3235-270 servo with the round 25T horn from its kit, 2 rings of 1.75 mm TPU cord (329 mm each), 6 x M3x16 + 8 x M3x8, 14 heat-set inserts M3

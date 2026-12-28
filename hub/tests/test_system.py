@@ -12,7 +12,7 @@ import unittest
 import sim                                             # sets sys.path
 import yaml
 
-from dustcontrol import config, shelly, stats as st
+from dustcontrol import config, firmware, shelly, stats as st, web
 from dustcontrol.app import App
 from dustcontrol.ui import Screen
 
@@ -36,7 +36,7 @@ EPOCH0 = dt.datetime(2027, 3, 10, 9, 0, 0).timestamp()      # "now" in the tests
 
 class World:
     def __init__(self, cfg=None, calibrated=None, esp=True,
-                 with_stats=False, counter=True):
+                 with_stats=False, counter=True, firmware=None):
         self.cfg = cfg or make_cfg()
         self.clock = sim.Clock()
         self.wall = lambda: EPOCH0 + self.clock.t
@@ -55,7 +55,8 @@ class World:
         self.esp = sim.FakeEsp(self.bus, self.clock, gates, order) if esp else None
         ref = [None]
         self.app = App(self.cfg, sim.BusAdapter(self.bus, ref), clock=self.clock, stats=self.stats,
-                       screen=self.screen, display=sim.FrameSink() if self.screen else None)
+                       screen=self.screen, display=sim.FrameSink() if self.screen else None,
+                       firmware=firmware, fw_port=8080)
         ref[0] = self.app
         self.app.on_connect()
         self.run(1.0)
@@ -744,6 +745,166 @@ class TestScreen(unittest.TestCase):
         w.run(1.0)
         img = Screen().render(w.ctl.snapshot(w.clock()))
         self.assertEqual(img.size, (320, 240))
+
+
+class FakeOtaEsp:
+    """The update side of the gate controller: reports its program version, records update requests."""
+
+    def __init__(self, bus, fw):
+        self.requests = []
+        self.client = bus.client(self._on_message)
+        self.client.subscribe("dust/esp32/ota")
+        self.info(fw)
+
+    def info(self, fw):
+        data = {"mac": "34:85:18:aa:bb:cc", "channel": 6}
+        if fw is not None:
+            data["fw"] = fw
+        self.client.publish("dust/esp32/info", json.dumps(data), True)
+
+    def status(self, text):
+        self.client.publish("dust/esp32/ota/status", json.dumps({"text": text}), True)
+
+    def _on_message(self, topic, payload):
+        self.requests.append(json.loads(payload))
+
+
+class TestEspUpdate(unittest.TestCase):
+    def setUp(self):
+        self.repo = tempfile.mkdtemp()
+        for n, b in (("app.py", b"print('app v2')\r\n"), ("gates.py", b"# gates v2\n")):
+            with open(os.path.join(self.repo, n), "wb") as fh:
+                fh.write(b)
+        self.fw = firmware.Firmware(self.repo)
+
+    def world(self, mode="manual", esp_fw="0123456789ab"):
+        cfg = make_cfg()
+        cfg.firmware = {"esp32_update": mode}
+        w = World(cfg=cfg, with_stats=True, firmware=self.fw)
+        w.ota = FakeOtaEsp(w.bus, esp_fw)
+        w.run(0.5)
+        return w
+
+    def state(self, w):
+        return w.app.esp_update_state(w.clock())
+
+    def hold_on_alarms(self, w):
+        w.app.screen.page = "alarms"
+        w.run(0.3)
+        w.app.events.put(("hold",))
+        w.run(0.3)
+
+    def test_offered_and_installed_by_hand(self):
+        w = self.world()
+        self.assertEqual(self.state(w), "available")
+        w.app.screen.page = "main"
+        w.run(0.3)
+        self.assertEqual(w.app.screen.page, "main")
+        self.hold_on_alarms(w)
+        self.assertEqual(len(w.ota.requests), 1)
+        req = w.ota.requests[0]
+        self.assertEqual(req, self.fw.manifest(8080))
+        self.assertEqual([f["name"] for f in req["files"]], ["app.py", "gates.py"])
+        self.assertEqual(w.app.screen.page, "alarms")        # stays there to watch it
+        self.assertEqual(self.state(w), "busy")
+        self.hold_on_alarms(w)                                # no second request while it runs
+        self.assertEqual(len(w.ota.requests), 1)
+        w.ota.status("downloading version " + req["version"])
+        w.run(0.3)
+        self.assertIn("DOWNLOADING", w.ctl.notice)
+        w.ota.status("version %s installed, restarting" % req["version"])
+        w.run(0.3)
+        self.assertEqual(w.ctl.notice, "ESP32 RESTARTING WITH NEW VERSION")
+        w.ota.info(req["version"])
+        w.run(0.3)
+        self.assertEqual(w.ctl.notice, "ESP32 UPDATED")
+        self.assertIsNone(self.state(w))
+
+    def test_not_while_the_vacuum_runs(self):
+        w = self.world()
+        w.app.events.put(("button", "bench2"))
+        w.run(2.0)
+        self.assertTrue(w.ctl.vacuum)
+        self.hold_on_alarms(w)
+        self.assertEqual(w.ota.requests, [])
+        self.assertEqual(w.ctl.notice, "STOP THE VACUUM FIRST")
+
+    def test_old_program_needs_usb_once(self):
+        w = self.world(esp_fw=None)
+        self.assertEqual(self.state(w), "usb")
+        self.hold_on_alarms(w)
+        self.assertEqual(w.ota.requests, [])
+        self.assertEqual(w.app.screen.page, "main")           # a normal hold on the ALARMS screen: back
+        snap = w.ctl.snapshot(w.clock())
+        snap["esp_update"] = "usb"
+        Screen().render(snap)
+        Screen().render_alarms(snap)
+
+    def test_up_to_date_and_failure(self):
+        w = self.world(esp_fw=self.fw.version())
+        self.assertIsNone(self.state(w))
+        w.app.events.put(("mqtt", "dust/system/cmd", b'{"esp_update": true}'))
+        w.run(0.3)
+        self.assertEqual(w.ota.requests, [])
+        self.assertEqual(w.ctl.notice, "ESP32 IS UP TO DATE")
+        w.ota.info("0123456789ab")
+        w.run(0.3)
+        w.app.events.put(("mqtt", "dust/system/cmd", b'{"esp_update": true}'))
+        w.run(0.3)
+        self.assertEqual(len(w.ota.requests), 1)
+        w.ota.status("update failed: app.py: checksum does not match")
+        w.run(0.3)
+        self.assertIn("FAILED", w.ctl.notice)
+        self.assertEqual(self.state(w), "available")          # by hand it can be tried again at once
+
+    def test_automatic_only_when_idle_and_no_retry_loop(self):
+        w = self.world(mode="auto", esp_fw=None)
+        w.shelly["bandsaw"].set(400)
+        w.run(3.0)
+        self.assertTrue(w.ctl.machines["bandsaw"].running)
+        w.ota.info("0123456789ab")                            # e.g. the ESP32 restarts while a machine runs
+        w.run(3.0)
+        self.assertEqual(w.ota.requests, [])
+        w.shelly["bandsaw"].set(0)
+        while not w.ota.requests and w.clock() < 120:
+            w.run(0.1)
+            if not w.ota.requests:
+                continue
+            self.assertFalse(w.ctl.vacuum)                    # sent only once the vacuum's run-on has ended
+            self.assertGreater(w.clock(), 15.0)
+        self.assertEqual(len(w.ota.requests), 1)
+        w.run(200.0)                                          # no answer at all
+        self.assertIsNotNone(w.app._ota_failed.get(self.fw.version()))
+        self.assertEqual(len(w.ota.requests), 1)              # automatic mode waits an hour before trying again
+        w.run(3600.0, dt=1.0)
+        self.assertEqual(len(w.ota.requests), 2)
+
+    def test_old_retained_report_is_not_shown(self):
+        w = self.world()
+        w.ota.status("update failed: something long ago")
+        w.run(0.3)
+        self.assertNotIn("FAILED", w.ctl.notice or "")
+
+    def test_web_serves_only_the_program_files(self):
+        import urllib.error, urllib.request
+        server = web.start(None, None, 0, self.fw)
+        try:
+            base = "http://127.0.0.1:%d" % server.server_address[1]
+            body = urllib.request.urlopen(base + "/fw/app.py", timeout=5).read()
+            self.assertEqual(body, b"print('app v2')\n")                # CRLF -> LF, as the version is computed
+            for path in ("/fw/config.py", "/fw/../config.yaml", "/stats", "/"):
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(base + path, timeout=5)
+        finally:
+            server.shutdown()
+
+    def test_config(self):
+        self.assertEqual(make_cfg().firmware["esp32_update"], "manual")
+        raw = copy.deepcopy(RAW)
+        raw["firmware"] = {"esp32_update": "sometimes"}
+        self.assertRaises(config.ConfigError, config.parse, raw)
+        raw["firmware"] = {"esp32_update": "OFF"}
+        self.assertEqual(config.parse(raw).firmware["esp32_update"], "off")
 
 
 if __name__ == "__main__":

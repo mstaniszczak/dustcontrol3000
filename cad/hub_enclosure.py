@@ -37,7 +37,7 @@ PRINT FIRST  panel_fit_coupon: thin slice of the front with the LCD window, corn
 
 Every LCD_* / ENC_* / PI_* value is nominal: MEASURE YOUR PARTS.  The ones that are pure guesses
 (not in any datasheet I could read) are marked GUESS.
-Run `python hub_enclosure.py` (prints sizes + self-test; --export writes the print files, --no-button the variant
+Run `python hub_enclosure.py` (prints sizes + self-test and writes the print files, --no-export: test only, --no-button the variant
 without the push button) or open in CQ-editor (F5).
 """
 import sys
@@ -50,7 +50,7 @@ from cadquery import exporters
 EXPLODED = False
 EXPLODE_MM = 30.0
 SHOW_REFS = True             # reference LCD / Pi / encoder / USB plug
-EXPORT = '--export' in sys.argv   # or True: exports STL + STEP to ../stl/hub_enclosure[_no_button]/
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False or --no-export: off)
 RUN_CHECKS = False           # True: self-test inside CQ-editor
 HUB_BUTTON = '--no-button' not in sys.argv   # 22 mm push button in the bottom wall, right of the encoder
 LCD_CLAMP = 'FORK'           # 'FORK': one long fork clamp on the boss away from the encoder | 'PAIR': two small clamps
@@ -126,7 +126,7 @@ REAR_SKIRT = 3.2             # walls run this far past the back plate and hide t
 CORNER_R = 5.0               # vertical outer edges
 FRONT_CHAMFER = 1.6          # outer edge of the front face
 POST = 7.5                   # corner post, square, from the inner corner
-CLAMP_BOSS_X = 7.0
+CLAMP_BOSS_X = 7.4          # >= insert hole + 2 x 1.5 mm wall
 CLAMP_BOSS_Y = 14.0
 CLAMP_NOSE = 3.0             # clamp overlap on the LCD PCB
 CLAMP_T = 2.4
@@ -148,7 +148,7 @@ RIB_T = 1.2
 RIB_LEG = 7.0
 BACK_FIT = 0.25              # per side, back plate in the shell
 M3_HOLE_D = 3.4
-M3_INSERT_PILOT_D = 4.0      # adjust to the actual brass insert
+M3_INSERT_PILOT_D = 4.4      # heat-set insert M3 x 5 x 5 (outer d 5): pick it with insert_fit_test.stl
 M3_INSERT_DEPTH = 5.5
 KEY_HEAD_D = 9.0             # keyhole entry (wall screw head + play)
 KEY_SLOT_D = 4.8             # keyhole slot (screw shank + play)

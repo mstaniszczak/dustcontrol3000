@@ -9,7 +9,7 @@ slide/
   slide_servo_cap.stl          top face on the bed
   slide_horn_hub.stl           flange on the bed
   slide_cleanout_cap.stl       ceiling on the bed, skirt up; a loop of TPU cord goes into the groove inside the skirt
-  not printed: DS3218MG servo with the round 25T horn from its kit, TPU cord, M3 screws and inserts
+  not printed: DS3218 servo with the round 25T horn from its kit, TPU cord, M3 screws and inserts
 
 butterfly/
   butterfly_half_left.stl      split face on the bed

@@ -16,8 +16,8 @@ HOW TIGHT: SOCKET_CLEARANCE is the same number as SOCKET_DIAMETER_CLEARANCE in t
 (0.3 mm picked with pipe_fit_test.py for the 50 mm drain pipe).  A hose cuff or a machine port is a
 different material: measure it and, if in doubt, print pipe_fit_test.py with that diameter first.
 
-Run `python pipe_reducer.py` (sizes + self-test) or open in CQ-editor (F5).  --export (or EXPORT = True) writes
-STL + STEP to stl/pipe_reducer/.
+Run `python pipe_reducer.py` (sizes + self-test) or open in CQ-editor (F5).  Every run writes STL + STEP to
+stl/pipe_reducer/ (--no-export or EXPORT = False: off).
 """
 import math
 import sys
@@ -26,7 +26,7 @@ import cadquery as cq
 from cadquery import exporters
 
 # ---------------- WHAT TO BUILD ----------------
-EXPORT = '--export' in sys.argv   # or True: writes STL + STEP to ../stl/pipe_reducer/
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False or --no-export: off)
 RUN_CHECKS = False           # True: self-test inside CQ-editor
 SHOW_PIPES = True            # translucent pipes in the preview
 
@@ -52,7 +52,7 @@ LEAD_IN = 0.8                # chamfer at each socket mouth
 FLANGE_W = 10.0              # flange width beside the tube
 FLANGE_T = 7.0               # flange thickness PER HALF (must hold the insert)
 M3_HOLE_D = 3.4
-M3_INSERT_PILOT_D = 4.0      # adjust to the actual brass insert
+M3_INSERT_PILOT_D = 4.4      # heat-set insert M3 x 5 x 5 (outer d 5): pick it with insert_fit_test.stl
 M3_INSERT_DEPTH = 5.5
 
 # ---------------- derived ----------------

@@ -1,0 +1,7 @@
+Dust Control 3000 -- junction box for 3 WAGO 221-2411 (one per gate)
+
+  wago_box_body.stl       floor on the bed (screw lugs)  -- print this OR the tape body
+  wago_box_body_tape.stl  floor on the bed (flat back for double-sided tape)
+  wago_box_lid.stl        top face on the bed, hook up (fits both bodies)
+
+  not printed: 3 x WAGO 221-2411, 2 zip ties, 2 wood screws up to 4 mm or double-sided foam tape

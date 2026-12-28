@@ -18,12 +18,26 @@ T_ESP_CONFIG = "dust/esp32/config"   # gate and pin layout from config.yaml (ret
 T_BUTTON = "dust/button/"            # + station (bench) name; sent by the ESP32 when a remote is pressed
 T_STATUS = "dust/system/status"
 T_CMD = "dust/system/cmd"            # {"mode":"AUTO"} | {"toggle":"bandsaw"} | {"station":"bench2"} | {"cleaning":"toggle"}
+                                     # | {"esp_update": true}
+T_ESP_INFO = "dust/esp32/info"       # {"mac": .., "channel": .., "fw": ".."} from the ESP32 (retained)
+T_OTA = "dust/esp32/ota"             # update request for the ESP32: where to fetch which files (firmware.py)
+T_OTA_STATUS = "dust/esp32/ota/status"   # {"text": ".."} progress / result reported by the ESP32
+OTA_BUSY_S = 180                     # an update counts as running this long after the request (or until it reports)
+OTA_AUTO_RETRY_S = 3600              # automatic mode: after a failure, try the same version again only after this
 
 
 class App:
-    def __init__(self, cfg, bus, display=None, screen=None, clock=time.monotonic, stats=None):
+    def __init__(self, cfg, bus, display=None, screen=None, clock=time.monotonic, stats=None, firmware=None,
+                 fw_port=0):
         self.cfg, self.bus, self.display, self.screen, self.clock = cfg, bus, display, screen, clock
         self.stats = stats
+        # ESP32 program updates over Wi-Fi
+        self.firmware, self.fw_port = firmware, fw_port
+        self.ota_mode = cfg.firmware.get("esp32_update", "manual")
+        self.esp_info = False             # dust/esp32/info seen
+        self.esp_fw = None                # version the ESP32 runs; None with an info = old program (USB needed once)
+        self._ota = None                  # (version, time) of the update request in progress
+        self._ota_failed = {}             # version -> time of a failed attempt (automatic mode waits before retrying)
         self._stats_view = None           # (key, time, data) -- cache for the statistics screen
         self.events = queue.Queue()
         self.ctl = Controller(cfg, clock())
@@ -48,7 +62,8 @@ class App:
     def on_connect(self):
         """Called by the bus after every connection to the broker."""
         self.mqtt_ok = True
-        for topic in shelly.subscriptions(self.prefix_to_machine) + [T_STATE, T_ESP_ONLINE, T_BUTTON + "#", T_CMD]:
+        for topic in shelly.subscriptions(self.prefix_to_machine) + [T_STATE, T_ESP_ONLINE, T_BUTTON + "#", T_CMD,
+                                                                     T_ESP_INFO, T_OTA_STATUS]:
             self.bus.subscribe(topic)
         layout = self.cfg.esp_layout
         if layout is not None:
@@ -78,6 +93,10 @@ class App:
                 log.warning("unreadable gate state: %r", text[:80])
         elif topic.startswith(T_BUTTON):
             self.ctl.on_button(topic[len(T_BUTTON):], now)
+        elif topic == T_ESP_INFO:
+            self._on_esp_info(text, now)
+        elif topic == T_OTA_STATUS:
+            self._on_ota_status(text, now)
         elif topic == T_CMD:
             self._handle_cmd(text, now)
         else:
@@ -115,6 +134,91 @@ class App:
             self.ctl.on_button(str(cmd["station"]), now)
         if cmd.get("cleaning") == "toggle":
             self.ctl.toggle_cleaning(now)
+        if cmd.get("esp_update"):
+            self.start_esp_update(now, manual=True)
+
+    # ------------------------------------------------------------ ESP32 program updates over Wi-Fi
+    def _on_esp_info(self, text, now):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return
+        if not isinstance(data, dict):
+            return
+        self.esp_info, self.esp_fw = True, data.get("fw")
+        repo = self.firmware.version() if self.firmware is not None else None
+        log.info("ESP32 program version %s (hub has %s)", self.esp_fw or "old, without Wi-Fi updates", repo)
+        if self._ota is not None and self.esp_fw == self._ota[0]:
+            self._ota = None
+            self.ctl._say("ESP32 UPDATED", now, 6)
+
+    def _on_ota_status(self, text, now):
+        try:
+            msg = str(json.loads(text).get("text", ""))
+        except (ValueError, AttributeError):
+            msg = text
+        log.info("ESP32 update: %s", msg)
+        if self._ota is None or now - self._ota[1] > OTA_BUSY_S:
+            return                        # an old (retained) report, not about an update we asked for
+        low = msg.lower()
+        if "failed" in low or "refused" in low or low.startswith("already"):
+            self._ota_failed[self._ota[0]] = now
+            self._ota = None
+            self.ctl._say(("ESP32: " + msg).upper()[:36], now, 10)
+        elif "installed" in low:
+            self.ctl._say("ESP32 RESTARTING WITH NEW VERSION", now, 8)
+        else:
+            self.ctl._say(("ESP32: " + msg).upper()[:36], now, 6)
+
+    def esp_update_state(self, now):
+        """None (nothing to do / unknown), "available", "busy", or "usb" (the ESP32 runs a program that cannot
+        update itself yet: flash it by USB once)."""
+        if self.firmware is None or self.ota_mode == "off" or not self.esp_info or not self.ctl.esp_online:
+            return None
+        if self._ota is not None:
+            if now - self._ota[1] < OTA_BUSY_S:
+                return "busy"
+            self._ota_failed[self._ota[0]] = now
+            self._ota = None
+            self.ctl._say("ESP32 UPDATE: NO ANSWER", now, 10)
+        repo = self.firmware.version()
+        if repo is None:
+            return None
+        if self.esp_fw is None:
+            return "usb"
+        return "available" if self.esp_fw != repo else None
+
+    def start_esp_update(self, now, manual=False):
+        state = self.esp_update_state(now)
+        if state != "available":
+            if manual:
+                self.ctl._say({"busy": "ESP32 UPDATE ALREADY RUNNING", "usb": "ESP32: FLASH BY USB ONCE FIRST"}.get(
+                    state, "ESP32 IS UP TO DATE" if self.esp_info else "NO ANSWER FROM ESP32"), now, 6)
+            return False
+        if self.ctl.vacuum:
+            if manual:
+                self.ctl._say("STOP THE VACUUM FIRST", now, 6)
+            return False
+        man = self.firmware.manifest(self.fw_port)
+        if man is None:
+            return False
+        self.publish(T_OTA, json.dumps(man, sort_keys=True))
+        self._ota = (man["version"], now)
+        log.info("ESP32 update to version %s requested (%s)", man["version"], "by hand" if manual else "automatic")
+        self.ctl._say("ESP32 UPDATE STARTED", now, 6)
+        return True
+
+    def _auto_update(self, now, state):
+        if self.ota_mode != "auto" or state != "available" or not self.mqtt_ok:
+            return
+        if self.ctl.vacuum or self.ctl.mode != "AUTO" or any(m.running for m in self.ctl.machines.values()):
+            return                        # only while the shop is idle
+        if self.screen is not None and self.screen.page == "cal":
+            return
+        failed = self._ota_failed.get(self.firmware.version())
+        if failed is not None and now - failed < OTA_AUTO_RETRY_S:
+            return
+        self.start_esp_update(now)
 
     def _handle_ui(self, ev, now):
         was_dark = not self.screen_on
@@ -144,6 +248,9 @@ class App:
         for topic, payload in self.screen.take_outbox():          # calibration commands from the CALIBRATE screen
             log.info("ui: calibration %s %s", topic, payload)
             self.publish(topic, payload)
+        for action in self.screen.take_actions():
+            if action == "esp_update":
+                self.start_esp_update(now, manual=True)
 
     # ------------------------------------------------------------ one loop pass
     def step(self):
@@ -183,6 +290,8 @@ class App:
             self.vacuum.set(self.ctl.vacuum)
 
         snap = self.ctl.snapshot(now)
+        snap["esp_update"] = self.esp_update_state(now)
+        self._auto_update(now, snap["esp_update"])
         status = json.dumps({k: snap[k] for k in ("mode", "target", "vacuum", "cleaning", "station", "alarms")}, sort_keys=True)
         if self.mqtt_ok and status != self._last_status:
             self._last_status = status

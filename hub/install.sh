@@ -201,4 +201,5 @@ Useful:
   sudo systemctl restart dust-control    after editing config.yaml
   nano $CONFIG
   bash $DIR/install.sh --update          get the latest version
+  python3 $DIR/tools/update_esp.py       then update the ESP32 over Wi-Fi (or hold the knob on ALARMS)
 DONE_EOF

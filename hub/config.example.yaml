@@ -96,6 +96,15 @@ stats:
   currency: ""             # e.g. EUR, USD, GBP, PLN
   web_port: 8080           # statistics page at http://<pi address>:8080 ; 0 = off
 
+# Updating the gate controller (ESP32) over Wi-Fi with the program in this repository (firmware/gate-controller).
+# Needs one USB flash of the current firmware first; after that "git pull" / install.sh --update is enough.
+# The hub serves the files on the web port above (or on "port" below, if the statistics page is off).
+firmware:
+  esp32_update: manual     # manual = offered on the ALARMS screen, hold the knob there to install
+                           # auto   = installed by itself when the shop is idle (vacuum off, AUTO, no machine running)
+                           # off    = never; the hub serves no files
+  # port: 8080             # only needed when web_port is 0
+
 # Waveshare 2.4" LCD (ILI9341) and the rotary encoder -- BCM pin numbers, see docs/wiring.md.
 display:
   enabled: true

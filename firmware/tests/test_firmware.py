@@ -3,8 +3,10 @@
 Run:  python3 -m unittest discover -s firmware/tests -v      (from the repository root)
 
 Covers the remote <-> controller radio protocol (channel search, acknowledgements, repeats, power-by-button),
-the MQTT heartbeat, PWM handling, calibration jog / save / release and the gate layout sent by the hub.
+the MQTT heartbeat, PWM handling, calibration jog / save / release, the gate layout sent by the hub, and program
+updates over Wi-Fi (download from the hub's real web server, checks, trial start, automatic rollback, the loader).
 """
+import copy
 import importlib.util
 import json
 import os
@@ -25,6 +27,7 @@ time.ticks_ms = lambda: NOW[0]
 time.ticks_diff = lambda a, b: a - b
 time.ticks_add = lambda a, b: a + b
 time.sleep_ms = lambda ms: None
+sys.print_exception = getattr(sys, "print_exception", lambda exc: None)   # MicroPython only
 
 AIR = {"hub_channel": 6, "hub_mac": bytes.fromhex("348518aabbcc"), "rx": [], "drop_ack": 0, "sends": 0}
 
@@ -161,7 +164,7 @@ def load(name, path, cfg):
 
 def controller(**over):
     cfg = cfg_from(os.path.join(CTRL, "config.example.py"), **over)
-    return cfg, load("ctrl_main", os.path.join(CTRL, "main.py"), cfg)
+    return cfg, load("ctrl_app", os.path.join(CTRL, "app.py"), cfg)
 
 
 class InTempDir(unittest.TestCase):
@@ -415,6 +418,153 @@ class Controller(InTempDir):
         self.assertEqual(b.bank.order, ["bandsaw", "lathe", "bench1"])
         self.assertEqual(b.hw.pins["lathe"].n, 26)
         b.handle_layout(json.dumps(new).encode())         # same layout after the restart: no reboot loop
+
+
+# ---------------------------------------------------------------- program updates over Wi-Fi
+HUB = os.path.join(HERE, "..", "..", "hub")
+if HUB not in sys.path:
+    sys.path.insert(0, HUB)
+import ota  # noqa: E402  (the real firmware ota.py)
+from dustcontrol import firmware as hub_fw, web as hub_web  # noqa: E402  (the hub side)
+
+OLD = {"app.py": b"print('old app')\n", "gates.py": b"# old gates\n"}
+NEW = {"app.py": b"print('new app')\r\n# more\r\n", "gates.py": b"# new gates\n"}     # CRLF: as checked out on Windows
+
+
+def write(folder, files):
+    os.makedirs(folder, exist_ok=True)
+    for n, b in files.items():
+        with open(os.path.join(folder, n), "wb") as fh:
+            fh.write(b)
+
+
+def read(name):
+    with open(name, "rb") as fh:
+        return fh.read()
+
+
+class HubServer:
+    """The hub's real web server with a "repository" holding the NEW program."""
+
+    def __init__(self, files=NEW):
+        self.repo = tempfile.mkdtemp()
+        write(self.repo, files)
+        self.fw = hub_fw.Firmware(self.repo)
+        self.server = hub_web.start(None, None, 0, self.fw)
+        self.port = self.server.server_address[1]
+
+    def manifest(self):
+        return self.fw.manifest(self.port)
+
+    def close(self):
+        self.server.shutdown()
+        shutil.rmtree(self.repo, ignore_errors=True)
+
+
+class Ota(InTempDir):
+    def setUp(self):
+        super().setUp()
+        write(".", OLD)
+        self.hub = HubServer()
+
+    def tearDown(self):
+        self.hub.close()
+        super().tearDown()
+
+    def test_same_version_on_hub_and_esp_whatever_the_line_endings(self):
+        write("x", {k: v.replace(b"\r", b"") for k, v in NEW.items()})
+        os.chdir("x")
+        self.assertEqual(ota.version(), self.hub.fw.version())
+        write(".", NEW)                                   # CRLF copy flashed from Windows: same version
+        self.assertEqual(ota.version(), self.hub.fw.version())
+        os.chdir("..")
+        self.assertNotEqual(ota.version(), self.hub.fw.version())
+
+    def test_install_trial_confirm(self):
+        old_v = ota.version()
+        m = self.hub.manifest()
+        self.assertIsNone(ota.install("127.0.0.1", self.hub.port, m["files"]))
+        self.assertEqual(read("app.py"), NEW["app.py"].replace(b"\r", b""))
+        self.assertEqual(read("app.py.bak"), OLD["app.py"])
+        self.assertEqual(ota.version(), m["version"])
+        st = ota.read_state()
+        self.assertTrue(st["pending"])
+        self.assertEqual(st["prev"], old_v)
+        self.assertFalse(any(f.endswith(".new") for f in os.listdir(".")))
+        self.assertIsNone(ota.boot_check())               # first start of the new version
+        self.assertTrue(ota.confirm())                    # it reached the broker
+        for _ in range(6):                                # later starts never roll back
+            self.assertIsNone(ota.boot_check())
+        self.assertEqual(ota.version(), m["version"])
+        self.assertFalse(ota.confirm())
+
+    def test_unconfirmed_version_is_rolled_back(self):
+        m = self.hub.manifest()
+        ota.install("127.0.0.1", self.hub.port, m["files"])
+        for _ in range(ota.TRIAL_BOOTS):
+            self.assertIsNone(ota.boot_check())
+        note = ota.boot_check()
+        self.assertIn("back to version", note)
+        self.assertEqual(read("app.py"), OLD["app.py"])
+        self.assertEqual(read("gates.py"), OLD["gates.py"])
+        self.assertFalse(ota.pending())
+        self.assertEqual(ota.boot_check(), note)          # the note is reported once (after the next start)
+        self.assertIsNone(ota.boot_check())
+
+    def test_bad_downloads_change_nothing(self):
+        m = self.hub.manifest()
+        cases = []
+        f = copy.deepcopy(m["files"]); f[1]["sha256"] = "0" * 64; cases.append((f, "checksum"))
+        f = copy.deepcopy(m["files"]); f[0]["size"] += 5; cases.append((f, "expected"))
+        f = copy.deepcopy(m["files"]); f[0]["size"] -= 5; cases.append((f, "longer than announced"))
+        f = copy.deepcopy(m["files"]); f[0]["name"] = "config.py"; cases.append((f, "may not be updated"))
+        f = copy.deepcopy(m["files"]); f.append(dict(f[0])); cases.append((f, "bad file list"))
+        cases.append(("nonsense", "bad file list"))
+        for files, why in cases:
+            err = ota.install("127.0.0.1", self.hub.port, files)
+            self.assertIn(why, err)
+            self.assertEqual(read("app.py"), OLD["app.py"])
+            self.assertEqual(sorted(os.listdir(".")), ["app.py", "gates.py"], why)
+        self.hub.server.shutdown()
+        self.hub.server.server_close()
+        self.assertIn("network error", ota.install("127.0.0.1", self.hub.port, m["files"]))
+        self.assertEqual(sorted(os.listdir(".")), ["app.py", "gates.py"])
+
+    def test_controller_updates_itself_from_the_hub(self):
+        cfg, hub = controller(MQTT_HOST="127.0.0.1")
+        a = hub.App()
+        sent = []
+        a.client = types.SimpleNamespace(publish=lambda t, m, retain=False: sent.append((t, m)),
+                                         disconnect=lambda: None)
+        a.connected = True
+        a.handle_ota(json.dumps(dict(self.hub.manifest(), version=a.fw)).encode())
+        self.assertIn("already running", sent[-1][1])
+        self.assertRaises(Reset, a.handle_ota, json.dumps(self.hub.manifest()).encode())
+        texts = [json.loads(m)["text"] for t, m in sent if t == hub.T_OTA_STATUS]
+        self.assertTrue(texts[-2].startswith("downloading") and texts[-1].endswith("restarting"))
+        self.assertEqual(ota.version(), self.hub.fw.version())
+        self.assertTrue(ota.pending())
+        a.handle_ota(b"{bad")
+        self.assertIn("unreadable", sent[-1][1])
+
+    def test_loader_rolls_back_a_crashing_version(self):
+        ota.install("127.0.0.1", self.hub.port, self.hub.manifest()["files"])
+        crash = types.ModuleType("app")
+
+        def boom(watchdog, note):
+            raise RuntimeError("bug in the new version")
+        crash.main = boom
+        sys.modules["app"] = crash
+        sleep, time.sleep = time.sleep, lambda s: None
+        try:
+            with open(os.path.join(CTRL, "main.py"), encoding="utf-8") as fh:
+                code = fh.read()
+            self.assertRaises(Reset, exec, code, {"__name__": "__main__"})
+        finally:
+            time.sleep = sleep
+            del sys.modules["app"]
+        self.assertEqual(read("app.py"), OLD["app.py"])
+        self.assertIn("stopped with RuntimeError", ota.boot_check())
 
 
 if __name__ == "__main__":

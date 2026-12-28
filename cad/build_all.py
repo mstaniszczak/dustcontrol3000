@@ -4,7 +4,7 @@
     python cad/build_all.py              everything (takes several minutes)
     python cad/build_all.py gates hub    only the jobs whose name contains one of the words
 
-Needs CadQuery:  pip install -r cad/requirements.txt
+Needs CadQuery: run cad/setup_venv.bat (Windows) or cad/setup_venv.sh once, then use .venv's Python.
 """
 import subprocess
 import sys
@@ -13,16 +13,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 JOBS = [
-    ("gates 50 mm (slide + butterfly)", ["gates.py", "--export"]),
-    ("gates 110 mm (slide)", ["gates.py", "--export", "--pipe", "DRAIN110"]),
-    ("pivot gate", ["pivot_gate.py", "--export"]),
-    ("hub enclosure", ["hub_enclosure.py", "--export"]),
-    ("hub enclosure, no button", ["hub_enclosure.py", "--export", "--no-button"]),
-    ("controller enclosure", ["controller_enclosure.py", "--export"]),
+    ("gates 50 mm (slide + butterfly)", ["gates.py"]),
+    ("gates 110 mm (slide)", ["gates.py", "--pipe", "DRAIN110"]),
+    ("open slide gate 50 mm", ["open_slide_gate.py"]),
+    ("open slide gate 110 mm", ["open_slide_gate.py", "--pipe", "DRAIN110"]),
+    ("pivot gate", ["pivot_gate.py"]),
+    ("hub enclosure", ["hub_enclosure.py"]),
+    ("hub enclosure, no button", ["hub_enclosure.py", "--no-button"]),
+    ("controller enclosure", ["controller_enclosure.py"]),
     ("remote enclosure", ["remote_enclosure.py"]),
-    ("pipe reducer", ["pipe_reducer.py", "--export"]),
-    ("pipe fit test rings", ["pipe_fit_test.py", "--export"]),
+    ("pipe reducer", ["pipe_reducer.py"]),
+    ("pipe fit test rings", ["pipe_fit_test.py"]),
     ("gasket groove test", ["gasket_groove_test.py"]),
+    ("insert fit test", ["insert_fit_test.py"]),
+    ("WAGO junction box", ["wago_box.py"]),
 ]
 
 

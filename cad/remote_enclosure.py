@@ -25,7 +25,9 @@ WIRING (firmware: POWER_BY_BUTTON = True)
 MEASURE YOUR PARTS FIRST: holders and microswitches differ between makers.  Set HOLDER_* and SW_* below
 and run the script again; the self-test stops with a message if something no longer fits.
 
-Run:  python remote_enclosure.py          (self-test, then writes stl/remote_enclosure/)
+Run:  python remote_enclosure.py          (self-test, then writes stl/remote_enclosure/; --no-export: test only)
+      In a CAD viewer that provides show_object (Untitled 3000's OCP CAD Preview, CQ-editor) the script shows
+      the parts, runs the self-test and writes the files too (EXPORT = False: preview only).
 """
 import math
 import os
@@ -51,7 +53,7 @@ SW_PLUNGER = 1.2         # how far the plunger stands above the body when free
 SW_PLUNGER_OFFSET = 0.0  # plunger position along the body, from the body centre (+ = towards the USB end)
 SW_TERMINAL = 3.5        # length of the solder terminals under the body
 
-M3_INSERT_PILOT_D = 4.0  # same values as in gates.py; adjust to the actual brass insert
+M3_INSERT_PILOT_D = 4.4      # heat-set insert M3 x 5 x 5 (outer d 5): pick it with insert_fit_test.stl
 M3_INSERT_DEPTH = 5.5
 
 # ----------------------------------------------------------------------------- enclosure
@@ -66,7 +68,7 @@ CORNER_R = 3.0           # outer vertical corners
 PARTITION_T = 1.2        # low rib between holder and electronics bay
 PARTITION_H = 4.0        # stays below the switch cradle that hangs from the lid
 BAY_L = 23.5             # electronics bay, along the enclosure
-PILLAR = 7.0             # square pillars with the inserts (bay corners at the USB end)
+PILLAR = 7.3             # square pillars with the inserts (bay corners at the USB end)
 PILLAR_R = 3.0           # rounded pillar corner towards the bay
 LID_BOSS_H = 1.4         # lid is thicker at the screws so a countersunk head sits flush
 LID_BOSS_D = 6.4
@@ -87,10 +89,16 @@ NUB_H = 1.5
 NUB_GAP = 0.3            # free gap between nub and plunger
 PAD_BAY_Y = 8.6          # pad centre measured from the start of the bay
 SW_X = 29.6              # switch / pad centre across the enclosure
-BOARD_X0 = 7.2           # board left edge across the enclosure
+BOARD_X0 = 7.45          # board left edge across the enclosure
 BOARD_EDGE_POST_X = 21.5 # support under the short board edge, clear of the pad
 
 BED_SIZE = 256.0
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False: off)
+
+# ----------------------------------------------------------------------------- preview (CAD viewer only)
+SHOW_REFS = True         # show the battery holder, board and switch the enclosure is checked against
+EXPLODED = False         # lift the lid off the body
+EXPLODE_MM = 25.0
 EXPORT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stl', 'remote_enclosure')
 
 # ----------------------------------------------------------------------------- derived
@@ -174,7 +182,7 @@ def make_body():
     post_top = BOARD_SEAT + BOARD_T + 1.0
     for cx_, cy_ in ((bx0, by0), (bx0, by1), (bx1, by1), (BOARD_EDGE_POST_X, by0)):
         add = add.union(box(cx_ - 1.4, cx_ + 1.4, cy_ - 1.4, min(cy_ + 1.4, CL), 0, post_top))
-    add = add.union(box(bx1, bx1 + 1.3, CL - PILLAR + 0.3, CL - PILLAR + 2.5, 0, post_top))
+    add = add.union(box(bx1, bx1 + 1.3, CL - 6.7, CL - 4.5, 0, post_top))     # fence stub, clear of the pad slot
     add = add.union(cyl(NUB_D, -0.01, NUB_H, PAD_X, PAD_Y))                    # nub on the pad
     body = body.union(add)
 
@@ -302,7 +310,7 @@ def selftest(body, lid):
     check('board is fenced on both long edges at both ends', all(
         common(body, box(x - 0.4, x + 0.4, y - 0.5, y + 0.5, BOARD_SEAT + 0.2, BOARD_SEAT + 1.5)) > 0.5
         for x, y in ((BOARD_X0 - 0.6, BOARD_Y0 + 0.7), (BOARD_X0 - 0.6, CL - 0.7),
-                     (BOARD_X0 + BOARD_W + 0.8, CL - 0.7), (BOARD_X0 + BOARD_W + 0.8, CL - PILLAR + 1.4))))
+                     (BOARD_X0 + BOARD_W + 0.8, CL - 0.7), (BOARD_X0 + BOARD_W + 0.8, CL - 5.6))))
     pad_core = cyl(PAD_D - 0.4, -FLOOR + 0.05, -0.05, PAD_X, PAD_Y)
     check('pad is solid', common(body, pad_core) > 0.99 * vol(pad_core))
     ring = cyl(PAD_D + 2 * SLOT - 0.2, -FLOOR + 0.05, -0.05, PAD_X, PAD_Y).cut(
@@ -353,6 +361,11 @@ def main():
     if not selftest(body, lid):
         print('NOT EXPORTED: fix the settings above.')
         sys.exit(1)
+    if EXPORT:
+        export_files(body, lid)
+
+
+def export_files(body, lid):
     os.makedirs(EXPORT_DIR, exist_ok=True)
     lid_print = lid.rotate((0, 0, 0), (0, 1, 0), 180).translate((CW, 0, ZL + LID_T))   # outside face on the bed
     for name, shape in (('remote_body', body), ('remote_lid', lid_print)):
@@ -367,5 +380,24 @@ def main():
     print('exported to', EXPORT_DIR)
 
 
-if __name__ == '__main__':
+def preview():
+    body, lid = make_body(), make_lid()
+    ok = selftest(body, lid)             # prints the checks; the parts are shown even when one fails
+    show_object(body, name='body', options={'color': 'gray', 'alpha': 0.45})
+    show_object(lid.translate((0, 0, EXPLODE_MM if EXPLODED else 0.0)), name='lid', options={'color': 'orange'})
+    if SHOW_REFS:
+        holder, board, sw = dummies()
+        show_object(holder, name='ref_holder', options={'color': 'black', 'alpha': 0.6})
+        show_object(board, name='ref_board', options={'color': 'blue', 'alpha': 0.8})
+        show_object(sw, name='ref_switch', options={'color': 'red', 'alpha': 0.8})
+    if EXPORT:
+        if ok:
+            export_files(body, lid)
+        else:
+            print('NOT EXPORTED: fix the settings above.')
+
+
+if 'show_object' in globals():          # CAD viewer: show, test, export
+    preview()
+elif __name__ == '__main__':
     main()

@@ -10,7 +10,7 @@ seals against two printed seat inserts (they are different: left and right) with
 Small and cheap, for pipes up to BFLY_MAX_FLOW (the MG90S is too weak for a bigger disc).
 
 PIPE SIZE is a setting: PIPE = 'DRAIN50' | 'DRAIN75' | 'DRAIN110' | 'CUSTOM' (then PIPE_OD / PIPE_ID / FLOW_D),
-or on the command line:  python gates.py --export --pipe DRAIN110.  The slide gate scales by itself (TEETH = 0
+or on the command line:  python gates.py --pipe DRAIN110.  The slide gate scales by itself (TEETH = 0
 picks the pinion for the stroke); other sizes export to stl/slide_<OD>/.  BED_SIZE: the self-test fails when a
 part does not fit your printer bed.
 
@@ -19,8 +19,8 @@ fit (check it with gasket_groove_test.py).  Pipe sockets: SOCKET_DIAMETER_CLEARA
 pipe_fit_test.py).  Every M3 screw goes into a heat-set insert (M3_INSERT_PILOT_D / M3_INSERT_DEPTH).
 
 The built-in self-test checks collisions over the whole stroke, assembly order, screw access, wall thickness and
-bed size.  Run `python gates.py` (sizes + self-test), `python gates.py --export` (self-test, then the print set
-for each gate in ../stl/), or open the file in CQ-editor (F5).  Re-run it after every parameter change.
+bed size.  Run `python gates.py` (sizes + self-test, then the print set for each gate in ../stl/; --no-export:
+test only), or open the file in CQ-editor (F5).  Re-run it after every parameter change.
 
 HARDWARE
   slide:     8x M3x16 + 8 inserts (base, pressed from below), 3x M3x8 + 3 inserts (pod),
@@ -60,13 +60,13 @@ SHOW_SERVOS = True           # reference MG90S + horn sweep envelope
 SHOW_PIPES = False           # ghost reference pipes in the sockets
 SHOW_ONLY = 'BOTH'           # 'BOTH', 'BUTTERFLY', 'SLIDE'
 SHOW_GASKETS = True          # reference TPU cord; use real filament, not a printed gasket
-EXPORT = '--export' in sys.argv   # or True: writes a complete print set per gate (STL + STEP) to ../stl/
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False or --no-export: off)
 EXPORT_STL = True            # also write an STL next to every STEP
 RUN_CHECKS = False           # True: self-test inside CQ-editor (takes a minute or two)
 
 # ---------------- PIPE / COMMON FITS ----------------
 PIPE = 'DRAIN50'             # preset from PIPE_PRESETS, or 'CUSTOM' to use PIPE_OD / PIPE_ID / FLOW_D below
-if '--pipe' in sys.argv[:-1]:   # command line: python gates.py --export --pipe DRAIN110
+if '--pipe' in sys.argv[:-1]:   # command line: python gates.py --pipe DRAIN110
     PIPE = sys.argv[sys.argv.index('--pipe') + 1].upper()
 PIPE_PRESETS = {             # (pipe outer d, pipe inner d, bore of the gate) -- grey / white indoor drain pipe (HT)
     'DRAIN50': (50.0, 46.4, 46.0),
@@ -86,7 +86,7 @@ if PIPE != 'CUSTOM':
 PIPE_TAG = '' if abs(PIPE_OD - 50.0) < 0.01 else '_%d' % round(PIPE_OD)      # export folder suffix
 M3_HOLE_D = 3.4
 M3_HEAD_D = 6.0
-M3_INSERT_PILOT_D = 4.0      # adjust to the actual brass insert
+M3_INSERT_PILOT_D = 4.4      # heat-set insert M3 x 5 x 5 (outer d 5): pick it with insert_fit_test.stl
 M3_INSERT_DEPTH = 5.5
 TPU_FILAMENT_DIAMETER = 1.75
 GASKET_GROOVE_WIDTH = 1.7    # press fit for the 1.75 mm cord, it must not fall out (was 2.1: loose).  The grooves
@@ -143,6 +143,8 @@ DS_BODY_H = 38.0             # base to top of the case (without the output boss)
 DS_EAR_SPAN = 54.0           # tip to tip
 DS_EAR_T = 2.6
 DS_EAR_BELOW_TOP = 8.5       # case top -> ear face on the shaft side.  MEASURE
+DS_EAR_RIB_W = 1.34          # stiffening rib on the shaft side of each ear, between its two holes (measured)
+DS_EAR_RIB_H = 2.0           # it stands this far off the ear face: the seat gets a groove for it
 DS_HOLE_SPACING = 49.5       # ear holes, centre to centre along the body
 DS_HOLE_DY = 10.0            # the two holes of one ear, centre to centre across the body
 DS_SHAFT_OFFSET = 10.0       # output shaft axis -> nearest end of the body
@@ -154,9 +156,9 @@ DS_EAR_BOSS_R = 3.2          # unchanged (pod size depends on it); 4 of the 5.5 
 DS_EAR_INSERT = True         # M3 heat-set inserts for the ear screws (False: 2.5 mm pilots for self-tapping screws)
 DS_SWEEP_MAX_DEG = 175.0     # 180 deg version with 500-2500 us; the 270 deg version has plenty
 DS_HORN_SWEEP_R = 12.5       # round 25T horn from the kit, d <= 25
-DS_HORN_T = 2.5
-DS_HORN_SCREW_R = 7.5        # two opposite holes of the round horn.  MEASURE
-DS_HORN_SCREW_PILOT_D = 1.7  # same pilot as the butterfly hub
+DS_HORN_T = 2.2              # measured at the screw holes
+DS_HORN_SCREW_R = 7.2        # two opposite holes of the round horn: 14.4 mm centre to centre (measured)
+DS_HORN_SCREW_PILOT_D = 1.9  # DS kit horn screws (soft, ~2 mm): 1.7 was too tight, the heads stripped
 DS_HORN_CENTER_BORE_D = 6.5  # access to the M3 horn centre screw
 DS_HUB_LEN = 12.0
 DS_HUB_BODY_D = 20.0
@@ -260,24 +262,59 @@ DS3218 = dict(name='ds3218', body_l=DS_BODY_L, body_w=DS_BODY_W, body_h=DS_BODY_
               hole_dy=(-DS_HOLE_DY / 2, DS_HOLE_DY / 2), shaft_offset=DS_SHAFT_OFFSET, turret_d=DS_TURRET_D,
               turret_h=DS_TURRET_H, bump=None, spline_r=3.0, spline_h=4.5, horn_face_from_ear=DS_HORN_FACE_FROM_EAR,
               ear_screw_pilot_d=DS_EAR_SCREW_PILOT_D if DS_EAR_INSERT else 2.5, ear_boss_r=DS_EAR_BOSS_R, ear_insert=DS_EAR_INSERT,
-              sweep_max_deg=DS_SWEEP_MAX_DEG,
+              sweep_max_deg=DS_SWEEP_MAX_DEG, ear_rib=(DS_EAR_RIB_W, DS_EAR_RIB_H),
               horn_sweep_r=DS_HORN_SWEEP_R, horn_t=DS_HORN_T, horn_boss_r=5.0, horn_screw_r=DS_HORN_SCREW_R,
               horn_screw_pilot_d=DS_HORN_SCREW_PILOT_D, horn_screw_depth=DS_HUB_LEN + 0.1,   # through, like the butterfly hub
               horn_center_bore_d=DS_HORN_CENTER_BORE_D, hub_len=DS_HUB_LEN, hub_body_d=DS_HUB_BODY_D,
               hub_flange_d=DS_HUB_FLANGE_D, hub_flange_t=DS_HUB_FLANGE_T, hub_socket_depth=DS_HUB_SOCKET_DEPTH,
               tenon_af=DS_TENON_AF)
-SLIDE_SERVO = DS3218         # MG90S restores the v1.3.1 drive (then set PINION_SHAFT_D = 8, CAP_THICK = 3)
+# Slide gate servo.  'AUTO' picks the first of SLIDE_SERVO_MODELS that can slide the blade open against VACUUM_KPA
+# (blade pressed onto the plate face by the vacuum, FRICTION) with SERVO_MARGIN to spare: the DS3218MG for 50 and
+# 75 mm pipe, the 270 deg DS3235 for 110 mm (its wider sweep allows a smaller pinion, which needs less torque).
+# All are the same standard size with a 25T spline and run on 5 V; set a model name to force one.
+SLIDE_SERVO_CHOICE = 'AUTO'
+VACUUM_KPA = 20.0            # worst case: a shop vacuum against a closed gate
+FRICTION = 0.5               # plastic on plastic with some dust: pessimistic on purpose
+SERVO_MARGIN = 1.2           # stall torque at 5 V must be this many times the worst case
+SLIDE_SERVO_MODELS = {       # model: (stall torque kg*cm at 5 V, usable sweep deg, case height mm).  MEASURE YOURS
+    'DS3218': (19.0, 175.0, 38.0),
+    'DS3218-270': (19.0, 250.0, 38.0),
+    'DS3235': (29.0, 175.0, 38.5),
+    'DS3235-270': (29.0, 250.0, 38.5),
+}
+SLIDE_TRAVEL = FLOW_D + SEAL_OVERLAP + OPEN_CLEARANCE
 
 
-def _auto_teeth(limit_deg=155.0):
-    travel = FLOW_D + SEAL_OVERLAP + OPEN_CLEARANCE
+def _ds_servo(model):
+    torque, sweep, body_h = SLIDE_SERVO_MODELS[model]
+    return dict(DS3218, name=model, torque_kgcm=torque, sweep_max_deg=sweep, body_h=body_h,
+                teeth_limit_deg=min(155.0, sweep - 20.0) if sweep < 200 else sweep - 20.0)
+
+
+def _auto_teeth(servo):
     n = 12
-    while math.degrees(travel / (n * MODULE / 2.0)) > min(limit_deg, SLIDE_SERVO['sweep_max_deg']):
+    while math.degrees(SLIDE_TRAVEL / (n * MODULE / 2.0)) > servo['teeth_limit_deg']:
         n += 2
     return n
 
 
-TEETH_N = TEETH or _auto_teeth()
+def slide_torque_needed(teeth):
+    """kg*cm to slide the blade open with VACUUM_KPA across the closed gate."""
+    force_n = VACUUM_KPA * 1e3 * math.pi * (FLOW_D / 2000.0) ** 2
+    return FRICTION * force_n * (teeth * MODULE / 2.0) / 1000.0 / 9.81 * 100
+
+
+def _pick_slide_servo():
+    names = list(SLIDE_SERVO_MODELS) if SLIDE_SERVO_CHOICE.upper() == 'AUTO' else [SLIDE_SERVO_CHOICE.upper()]
+    for name in names:
+        s = _ds_servo(name)
+        n = TEETH or _auto_teeth(s)
+        if SLIDE_SERVO_CHOICE.upper() != 'AUTO' or s['torque_kgcm'] >= SERVO_MARGIN * slide_torque_needed(n):
+            return s, n
+    raise SystemExit('No servo in SLIDE_SERVO_MODELS can open this slide gate at %g kPa' % VACUUM_KPA)
+
+
+SLIDE_SERVO, TEETH_N = _pick_slide_servo()   # (MG90S restored the v1.3.1 drive: PINION_SHAFT_D = 8, CAP_THICK = 3)
 
 HERE = Path(__file__).resolve().parent if '__file__' in globals() else Path.cwd()
 OUT = HERE.parent / 'stl'
@@ -392,6 +429,10 @@ def servo_ref(s=None):
     ee = (s['ear_span'] - L) / 2
     b = bx(-so, L - so, -W / 2, W / 2, -H, 0)
     b = b.union(bx(-so - ee, L - so + ee, -W / 2, W / 2, -s['ear_below_top'] - s['ear_t'], -s['ear_below_top']))
+    if s.get('ear_rib'):          # rib on the shaft side of each ear, between its holes
+        rw, rh = s['ear_rib']
+        for xa, xb in ((-so - ee, -so + 0.01), (L - so - 0.01, L - so + ee)):
+            b = b.union(bx(xa, xb, -rw / 2, rw / 2, -s['ear_below_top'] - 0.01, -s['ear_below_top'] + rh))
     b = b.union(cz(s['turret_d'] / 2, s['turret_h']))
     if s['bump']:
         b = b.union(cz(s['bump'][1], s['turret_h'], x=s['bump'][0]))     # idler gear bump
@@ -674,6 +715,13 @@ def slide_gate():
     cap = cap.cut(bx(gear_x - s['shaft_offset'] - f, gear_x + s['body_l'] - s['shaft_offset'] + f,
                      gear_y - s['body_w'] / 2 - f, gear_y + s['body_w'] / 2 + f,
                      z_cap0 - EAR_BOSS_H - 0.1, z_ear + 0.1))
+    if s.get('ear_rib'):          # grooves for the ear ribs
+        rw, rh = s['ear_rib']
+        ee = (s['ear_span'] - s['body_l']) / 2
+        for xa, xb in ((-s['shaft_offset'] - ee - 0.6, -s['shaft_offset'] + 0.5),
+                       (s['body_l'] - s['shaft_offset'] - 0.5, s['body_l'] - s['shaft_offset'] + ee + 0.6)):
+            cap = cap.cut(bx(gear_x + xa, gear_x + xb, gear_y - rw / 2 - 0.35, gear_y + rw / 2 + 0.35,
+                             z_ear - rh - 0.4, z_ear + 0.1))
     for u in (u_near, u_far):
         for dy in dys:
             cap = cap.cut(cz(s['ear_screw_pilot_d'] / 2, CAP_THICK + EAR_BOSS_H + 0.2,
@@ -1267,6 +1315,11 @@ def report():
     if FLOW_D > BFLY_MAX_FLOW:
         print('           NOT EXPORTED at this pipe size: the MG90S is too weak for a %g mm disc' % FLOW_D)
     print('PIPE       %s: outer %g, inner %g, gate bore %g mm | pinion %d teeth' % (PIPE, PIPE_OD, PIPE_ID, FLOW_D, TEETH_N))
+    need = slide_torque_needed(TEETH_N)
+    print('SLIDE SERVO %s (%.0f kg*cm at 5 V, %s): needs about %.1f kg*cm against %g kPa -> %.1f x margin'
+          % (SLIDE_SERVO['name'], SLIDE_SERVO['torque_kgcm'],
+             'automatic pick' if SLIDE_SERVO_CHOICE.upper() == 'AUTO' else 'forced', need, VACUUM_KPA,
+             SLIDE_SERVO['torque_kgcm'] / need))
 
 
 # ====================== display / export ======================
@@ -1333,7 +1386,7 @@ def export_all():
             asm.add(val, name=('REF_' + key) if is_reference(key) else key)
         target = str(OUT / ('%s%s_%s_assembly.step' % (gate, PIPE_TAG, POSITION.lower())))
         getattr(asm, 'export', asm.save)(target)
-        servo_txt = {'slide': 'DS3218MG servo with the round 25T horn from its kit' if SLIDE_SERVO is DS3218 else 'MG90S servo with its stock horn',
+        servo_txt = {'slide': '%s servo with the round 25T horn from its kit' % SLIDE_SERVO['name'],
                      'butterfly': 'MG90S servo with its stock horn'}[gate]
         lines += ['  not printed: %s, TPU cord, M3 screws and inserts' % servo_txt, '']
     lines.append('optional')

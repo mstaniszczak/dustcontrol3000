@@ -101,6 +101,16 @@ Either way the hub publishes `ON` / `OFF` on `dust/vacuum/request`, so other aut
 | `price_per_kwh`, `currency` | `null`, `""` | e.g. `0.30` and `EUR`: the cost is shown too |
 | `web_port` | 8080 | statistics page; 0 = off |
 
+### firmware
+
+Updating the gate controller over Wi-Fi ([tutorial, section 17](tutorial.md#17-updates)).
+
+| Key | Default | |
+|---|---|---|
+| `esp32_update` | `manual` | `manual`: offered on the ALARMS screen, hold the knob there to install · `auto`: installed by itself when the vacuum is off, the mode is AUTO and no machine runs (a failed attempt is retried after an hour) · `off`: never, no files served |
+| `port` | the stats `web_port` | web port for the program files when the statistics page is off |
+| `dir` | `../firmware/gate-controller` | where the program files are taken from |
+
 ### display and encoder
 
 BCM pin numbers of the screen and the knob (see [wiring.md](wiring.md)), plus:
@@ -127,7 +137,9 @@ BCM pin numbers of the screen and the knob (see [wiring.md](wiring.md)), plus:
 | `PULSE_MIN_US`, `PULSE_MAX_US` | hard limits for any pulse (500 / 2500 µs) |
 | `BUTTON_PIN`, `BUTTON_STATION` | optional wired bench button |
 | `ESPNOW`, `REMOTE_MACS`, `REMOTE_STATION_BY_MAC`, `REMOTE_DEFAULT_STATION` | remote reception; by default any remote is accepted and its packet names the bench |
-| `USE_WDT` | watchdog: restart if the main loop stalls for 60 s |
+| `USE_WDT` | watchdog: restart if the main loop stalls for 60 s (a version on trial after a Wi-Fi update always runs under a 120 s watchdog) |
+
+`config.py` is uploaded only by `flash.py`; updates over Wi-Fi never touch it.
 
 ## firmware/remote/config.py
 

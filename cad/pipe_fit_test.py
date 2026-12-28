@@ -12,14 +12,14 @@ What to look for: the pipe goes in by hand with light, even friction and the rin
 the pipe vertically and shake it gently.  If you have to force it, it is too tight: a PLA socket splits
 along the layers sooner or later.  Too loose is the smaller evil, a wrap of tape fixes it.
 
-Run `python pipe_fit_test.py --export` or open in CQ-editor.  Writes stl/pipe_fit_test/.
+Run `python pipe_fit_test.py` or open in CQ-editor.  Writes stl/pipe_fit_test/ (--no-export: off).
 """
 import sys
 from pathlib import Path
 import cadquery as cq
 from cadquery import exporters
 
-EXPORT = '--export' in sys.argv   # or True: writes STL + STEP to ../stl/pipe_fit_test/
+EXPORT = '--no-export' not in sys.argv   # STL + STEP on every run, also from a CAD viewer (False or --no-export: off)
 
 PIPE_OD = 50.0               # same as in the gate scripts
 SOCKET_WALL = 3.0            # same as in the gate scripts

@@ -40,6 +40,15 @@ enforces the safety rules on its own, whatever the network does:
 
 It also receives the bench remotes over ESP-NOW and passes the presses to the hub.
 
+On the board, `main.py` is only a small loader; the program itself is `app.py` + `gates.py`, which the hub can
+replace over Wi-Fi. The hub (`dustcontrol/firmware.py`) serves its copy of `firmware/gate-controller` at
+`http://<pi>:<web_port>/fw/<file>` and sends a list of files with sizes and SHA-256 sums; the controller
+(`ota.py`) builds the URL from its own `MQTT_HOST` (never from the message), accepts only those two file names,
+downloads to `*.new`, checks every file, keeps the old ones as `*.bak` and restarts. The new version runs on trial:
+the loader counts the starts and runs it under a watchdog, and only a successful broker connection confirms it.
+A crash, a hang or three starts without the broker put the `.bak` files back. The version is the first 12 hex digits
+of the SHA-256 of `app.py` + `gates.py` (line endings ignored), computed the same way on both sides.
+
 **Plugs.** Shelly Plug PM Gen3 meters report each machine's power. A machine is running above `start_w` and
 stopped below `stop_w` (hysteresis, with short delays). An optional relay plug switches the vacuum.
 
@@ -61,14 +70,16 @@ and a random token to the gate controller, which acknowledges it; the token lets
 | `dust/gates/target` | hub → controller | `{"open": ["bandsaw"]}` (retained) |
 | `dust/gates/state` | controller → hub | state of every gate, target, `settled`, uncalibrated gates, calibration (retained) |
 | `dust/esp32/online` | controller → | `1` / `0` (Last Will, retained) |
-| `dust/esp32/info` | controller → | `{"mac": ..., "channel": ...}` for the remotes (retained) |
+| `dust/esp32/info` | controller → | `{"mac": ..., "channel": ..., "fw": <version>}` for the remotes and updates (retained) |
+| `dust/esp32/ota` | hub → controller | update: `{"port": 8080, "version": ..., "files": [{"name", "size", "sha256"}]}` |
+| `dust/esp32/ota/status` | controller → | `{"text": "downloading …" / "update failed: …" / "updated, running version …", "fw": ...}` (retained) |
 | `dust/esp32/config` | hub → controller | gate names and pins from `config.yaml` (retained) |
 | `dust/esp32/hb` | controller ↔ itself | heartbeat through the broker, detects dead connections |
 | `dust/button/<bench>` | controller → hub | `press` (remote or wired button) |
 | `dust/cal/<gate>` | → controller | pulse in µs; `/save` and `/test` with `open` / `closed` |
 | `dust/vacuum/request` | hub → | `ON` / `OFF` (retained) |
 | `dust/system/status` | hub → | mode, target, vacuum, active bench, alarms (retained) |
-| `dust/system/cmd` | → hub | `{"mode":"MANUAL"}`, `{"toggle":"bandsaw"}`, `{"station":"bench2"}`, `{"cleaning":"toggle"}` |
+| `dust/system/cmd` | → hub | `{"mode":"MANUAL"}`, `{"toggle":"bandsaw"}`, `{"station":"bench2"}`, `{"cleaning":"toggle"}`, `{"esp_update":true}` |
 | `<prefix>/rpc`, `dust/rpi/rpc` | hub ↔ plug | `Shelly.GetStatus` requests and replies |
 
 Watch everything: `mosquitto_sub -h localhost -u dust -P '<password>' -v -t '#'`.
@@ -78,8 +89,8 @@ Watch everything: `mosquitto_sub -h localhost -u dust -P '<password>' -v -t '#'`
 ## Tests
 
 ```bash
-cd hub && python3 -m unittest discover -s tests          # 48 tests: logic, MQTT, screen, statistics
-python3 -m unittest discover -s firmware/tests           # 12 tests: controller and remote on fake MicroPython
+cd hub && python3 -m unittest discover -s tests          # 56 tests: logic, MQTT, screen, statistics, updates
+python3 -m unittest discover -s firmware/tests           # 18 tests: controller, remote and Wi-Fi updates on fake MicroPython
 ```
 
 The hub tests run the real gate logic from the firmware (`gates.py`) on a fake bus with fake plugs, so the whole

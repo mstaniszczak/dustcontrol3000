@@ -28,14 +28,16 @@ this repository, parametric and tested, so you can adapt it to your own shop.
 - **Hands-free:** a Shelly plug meter on each machine detects when it runs; its gate opens, the rest close, the
   vacuum starts once the gates have moved, and keeps running for a few seconds after the machine stops.
 - **Benches too:** a battery remote (or a button on the panel) switches extraction for hand work.
-- **Three printable gate types** for 50–110 mm drain pipe: butterfly (MG90S), slide and pivot (DS3218). Parametric
-  CadQuery generators with self-tests; ready STL files included. No supports needed.
+- **Four printable gate types** for 50–110 mm drain pipe: butterfly (MG90S), slide, open slide and pivot (DS3218).
+  Parametric CadQuery generators with self-tests; ready STL files included. No supports needed.
 - **Safe by design:** gates always open before others close, servos move one at a time, "all closed" never
   happens, the vacuum waits for the gates to confirm their position.
 - **Wall panel** with a 2.4" screen and one knob: status, live power, manual mode, alarms, servo calibration and
   energy statistics. Statistics in the browser too.
 - **Easy setup:** one-line installer for the Raspberry Pi, a flashing script for the ESP32 that asks for your
   Wi-Fi, and all shop settings — machines, gates, pins — in one YAML file.
+- **USB once:** after the first flash the gate controller is updated over Wi-Fi from the hub (hold the knob on the
+  ALARMS screen), with checksums and automatic rollback, so it can stay in its box.
 - **Open protocol:** everything talks MQTT, so Home Assistant or Node-RED can watch and control it.
 
 ## How it works
@@ -93,7 +95,7 @@ The full walk-through is the [build tutorial](docs/tutorial.md).
 ```text
 hub/                    Raspberry Pi service (dustcontrol/), install.sh, config.example.yaml, tools/, tests/
 firmware/
-  gate-controller/      ESP32 MicroPython: servo control, MQTT, remote receiver
+  gate-controller/      ESP32 MicroPython: servo control, MQTT, remote receiver, Wi-Fi updates (ota.py)
   remote/               ESP32-C3 bench remote
   flash.py              uploads MicroPython and the program, creates config.py
   tests/                firmware tests on fake MicroPython
@@ -128,7 +130,8 @@ writes every screen frame to `frame.png` (without a broker it shows `MQTT --`).
 ## Status
 
 Built and running on real hardware with 50 mm drain pipe: the hub, the gate controller, butterfly gates,
-calibration from the panel, Shelly power detection and vacuum switching. The 110 mm slide gate, the current pivot
+calibration from the panel, Shelly power detection and vacuum switching. The butterfly gates do not seal completely
+when closed; the pivot gate does (the vacuum pulls its plate onto the seal). The open slide gate, the 110 mm slide
 gate and the battery remote pass their self-tests and simulations but have not been built yet. Reports, photos of
 your build and pull requests are welcome.
 

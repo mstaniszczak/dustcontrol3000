@@ -62,6 +62,7 @@ class Config:
     stats: dict = field(default_factory=dict)
     stations: Dict[str, Station] = field(default_factory=dict)
     hub_button: dict = field(default_factory=dict)
+    firmware: dict = field(default_factory=lambda: {"esp32_update": "manual"})
 
     @property
     def gate_names(self) -> List[str]:
@@ -93,7 +94,7 @@ def parse(raw: dict) -> Config:
             require_gate_confirm=bool(sysc.get("require_gate_confirm", True)),
             machines=machines, gates=gates, vacuum=raw.get("vacuum", {"mode": "manual"}),
             display=raw.get("display", {}), encoder=raw.get("encoder", {}), stats=_stats(raw.get("stats")),
-            hub_button=dict(raw.get("hub_button") or {}))
+            hub_button=dict(raw.get("hub_button") or {}), firmware=_firmware(raw.get("firmware")))
         if raw.get("stations"):
             for name, s in raw["stations"].items():
                 cfg.stations[name] = Station(name, s.get("label", name.upper()), s["gate"])
@@ -144,7 +145,16 @@ def parse(raw: dict) -> Config:
         raise ConfigError("hub_button.station '%s' is not in the stations list" % hb.get("station"))
     if cfg.vacuum.get("mode", "manual") not in ("manual", "shelly_switch"):
         raise ConfigError("vacuum.mode must be manual or shelly_switch")
+    if cfg.firmware["esp32_update"] not in ("manual", "auto", "off"):
+        raise ConfigError("firmware.esp32_update must be manual, auto or off")
     return cfg
+
+
+def _firmware(raw) -> dict:
+    """Updating the gate controller over Wi-Fi.  Defaults: offered on the ALARMS screen (manual)."""
+    fw = dict(raw or {})
+    fw["esp32_update"] = str(fw.get("esp32_update", "manual")).lower()
+    return fw
 
 
 def _stats(raw) -> dict:

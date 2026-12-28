@@ -8,6 +8,9 @@ Part names are the ones the design was built and tested with. Close equivalents 
 **measure your parts before printing**: every generator has its key dimensions at the top of the script and a
 self-test that tells you when something no longer fits.
 
+Every **M3 heat-set insert** in this list is the common knurled brass M3 × 5 × 5 (5 mm long, 5 mm outer
+diameter). For other inserts check the hole size with `stl/test_coupons/insert_fit_test.stl` first.
+
 ## Hub (wall panel with screen and knob)
 
 | Part | Qty | Notes |
@@ -46,13 +49,21 @@ self-test that tells you when something no longer fits.
 
 ## Gates (one row per gate)
 
-Pick a gate type per branch. All three work with the same controller and the same calibration.
+Pick a gate type per branch. All four work with the same controller and the same calibration.
+
+**Which servo.** The gate scripts pick the servo themselves: the first one that can open the gate against a shop
+vacuum pulling 20 kPa on a closed gate, with friction 0.5 and 20 % to spare (`VACUUM_KPA`, `FRICTION`,
+`SERVO_MARGIN`; set `SERVO` to force one). They all have the same standard 40 × 20 mm case and 25T spline and run on
+the 5 V servo supply: DS3218MG (19 kg·cm at 5 V) and DS3235 (29 kg·cm at 5 V, draws up to 1.9 A when stalled). For
+110 mm pipe they pick the **270° version** of the DS3235: its wider sweep allows a smaller pinion, which needs less
+torque. The script prints which servo it chose, and the `PRINT_LIST.txt` of each folder names it.
 
 | Gate | Servo | Best for | Pipe sizes |
 |---|---|---|---|
-| **Butterfly** (`cad/gates.py`) | MG90S (metal gear, 9 g) | machines with fine dust; compact and cheap | bore up to 60 mm (50 mm drain pipe) |
-| **Slide** (`cad/gates.py`) | DS3218MG (20 kg) | shavings and chips: fully open bore, nothing in the airflow | 50, 75 and 110 mm drain pipe |
-| **Pivot** (`cad/pivot_gate.py`) | DS3218MG (20 kg) | a swinging plate in a flat housing; seals on either face | 50 and 75 mm (110 mm does not fit a 256 mm bed) |
+| **Butterfly** (`cad/gates.py`) | MG90S (metal gear, 9 g) | machines with fine dust; compact and cheap, but it does not seal completely when closed | bore up to 60 mm (50 mm drain pipe) |
+| **Slide** (`cad/gates.py`) | DS3218MG (20 kg); DS3235 270° at 110 mm | shavings and chips: fully open bore, nothing in the airflow | 50, 75 and 110 mm drain pipe |
+| **Open slide** (`cad/open_slide_gate.py`) | DS3218MG (20 kg); DS3235 270° at 110 mm | the blade leaves a small housing: little filament, no dust pocket, state visible at a glance; the vacuum pulls the blade onto a cord ring, so it seals better the harder it pulls. The blade has a window, so even open the gate leaks only through the play over the cord rings (about 3 % of the bore area at 50 mm, about 1.3 % at 110 mm, instead of about 16 % with a plain blade). The servo lies under the housing; the housing is 80 mm long at 50 mm pipe. Needs free space on both sides for the blade | 50, 75 and 110 mm |
+| **Pivot** (`cad/pivot_gate.py`) | DS3218MG (20 kg) | a swinging plate in a flat housing; seals on either face | 50 mm |
 
 **Butterfly gate, per gate**
 
@@ -66,11 +77,30 @@ Pick a gate type per branch. All three work with the same controller and the sam
 
 | Part | Qty |
 |---|---|
-| DS3218MG servo with the round 25T horn from its kit | 1 |
+| DS3218MG servo with the round 25T horn from its kit (110 mm: DS3235, 270° version) | 1 |
 | M3 heat-set inserts | 15 |
 | M3×16 screws (case) | 8 |
 | M3×8 screws (servo pod 3, servo ears 4) | 7 |
 | TPU filament 1.75 mm as gasket cord | ≈ 1.1 m |
+
+**Open slide gate, per gate**
+
+| Part | Qty |
+|---|---|
+| DS3218MG servo (110 mm: DS3235, 270° version) with the round 25T horn from its kit and 2–4 self-tapping screws ≈ 2 mm (MG90S kit screws, 7.5 mm, are the right length) | 1 |
+| M3 heat-set inserts | 14 |
+| M3×16 screws (housing) | 6 |
+| M3×8 screws (servo cap 4, servo ears 4) | 8 |
+| TPU filament 1.75 mm as gasket cord | ≈ 0.35 m (50 mm pipe), ≈ 0.7 m (110 mm) |
+| optional: 4 mm acrylic for a laser-cut blade (instead of printing it) | 1 |
+
+**Junction box, per gate** (`wago_box`: joins the servo lead to the cable from the controller; fits any gate)
+
+| Part | Qty |
+|---|---|
+| WAGO 221-2411 inline connectors | 3 |
+| zip ties up to 3.6 mm wide (strain relief) | 2 |
+| wood screws up to 4 mm (to the wall), or double-sided foam tape for `wago_box_body_tape` | 2 |
 
 **Pivot gate, per gate**
 
@@ -84,7 +114,8 @@ Pick a gate type per branch. All three work with the same controller and the sam
 
 **Servo cables.** Standard servo extension cable is fine for MG90S. For a DS3218 more than a metre or two from
 the controller use 3 × 0.5 mm² cable (it draws 2–3 A when stalled) and solder a 470 µF capacitor across 5 V and
-GND at the servo. Keep servo cables away from 230 V wiring.
+GND at the servo. Keep servo cables away from 230 V wiring. Twisted-pair network cable (Cat5/6) also works if you
+use a whole pair for +5 V and another for GND (two wires twisted together in each WAGO) and one wire for the signal.
 
 ## Machines, vacuum and pipes
 

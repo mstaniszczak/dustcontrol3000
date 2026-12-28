@@ -6,6 +6,8 @@ self-test (collisions, wall thickness, screw access, assembly order, bed size) b
 | Script | Makes |
 |---|---|
 | `gates.py` | slide gate (DS3218MG) and butterfly gate (MG90S); pipe size is a setting |
+| `open_slide_gate.py` | open slide gate (DS3218MG): the blade leaves the housing, the horn from the servo kit is screwed straight onto the pinion, the servo lies under the housing; blade also as DXF for a laser cutter |
+| `wago_box.py` | junction box for 3 WAGO 221-2411: joins a gate's servo lead to the cable from the controller; with screw lugs or with a flat back for double-sided tape |
 | `pivot_gate.py` | pivot gate (DS3218MG) |
 | `hub_enclosure.py` | wall panel for the Raspberry Pi, the 2.4" LCD and the encoder (`--no-button` without the 22 mm button) |
 | `controller_enclosure.py` | box for the ESP32 gate controller |
@@ -13,6 +15,7 @@ self-test (collisions, wall thickness, screw access, assembly order, bed size) b
 | `pipe_reducer.py` | straight and elbow reducers between two pipe sizes |
 | `pipe_fit_test.py` | numbered rings for picking the pipe socket clearance |
 | `gasket_groove_test.py` | coupon for picking the TPU cord groove width |
+| `insert_fit_test.py` | coupon for picking the hole size of the M3 heat-set inserts |
 | `build_all.py` | runs all of the above and writes `../stl/` |
 
 ## Python environment
@@ -29,7 +32,7 @@ Run them again to update; delete `.venv` to start over. The first run downloads 
 
 ```bash
 .venv/bin/python cad/gates.py                           # sizes + self-test   (Windows: .venv\Scripts\python)
-.venv/bin/python cad/gates.py --export --pipe DRAIN75   # write the print set for 75 mm pipe
+.venv/bin/python cad/gates.py --pipe DRAIN75            # write the print set (STL + STEP) for 75 mm pipe
 .venv/bin/python cad/build_all.py                       # everything
 ```
 

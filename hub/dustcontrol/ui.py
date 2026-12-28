@@ -9,6 +9,7 @@ Click = AUTO: on a bench row, starts/stops that bench's extraction (like its but
         MANUAL: opens/closes the selected gate or toggles the vacuum.
 Hold  = AUTO <-> MANUAL.  In MANUAL, holding on a gate row opens the CALIBRATE screen for that gate
         (to return to AUTO, hold on the header, the VACUUM row or the footer).
+        On the ALARMS screen, when the hub has a newer program for the ESP32: hold = update it over Wi-Fi.
 
 CALIBRATE screen: turning selects a menu item, a click runs it, holding exits.
   MOVE          click = move mode: turning moves the servo by STEP, a click ends it
@@ -41,6 +42,9 @@ CAL_ITEMS = ("MOVE", "STEP", "SAVE AS OPEN", "SAVE AS CLOSED", "TEST OPEN", "TES
 CAL_STEPS = (10, 2, 50)
 CAL_MIN_US, CAL_MAX_US = 500, 2500
 
+UPDATE_TEXT = {"available": "ESP32 UPDATE: SEE ALARMS", "busy": "ESP32 UPDATING...",
+               "usb": "ESP32: USB FLASH ONCE FOR UPDATES"}
+
 GATE_TEXT = {"OPEN": ("OPEN", GREEN), "CLOSED": ("CLOSED", DIM), "MOVING": ("MOVING", AMBER),
              "UNKNOWN": ("NO CAL.", RED), "?": ("?", RED)}
 
@@ -55,6 +59,8 @@ class Screen:
         self.alarm_top = 0                # first visible alarm on the ALARMS screen
         self.f_big = _font(22)
         self.outbox = []                  # (topic, payload) to send over MQTT -- calibration commands
+        self.actions = []                 # requests for the app, e.g. "esp_update"
+        self.esp_update = None            # last seen update state (None / available / busy / usb)
         self.cal_gate = self.cal_label = None
         self.cal_sel, self.cal_adjust, self.cal_us, self.cal_step_i, self.cal_moved = 0, False, 1500, 0, False
         self.cal_msg = ""
@@ -139,6 +145,9 @@ class Screen:
         line = snap["notice"] or (snap["alarms"][0] if snap["alarms"] else "OK")
         more = len(snap["alarms"]) - (0 if snap["notice"] else 1)
         col = AMBER if snap["notice"] else (RED if snap["alarms"] else GREEN)
+        upd = snap.get("esp_update")
+        if line == "OK" and upd in UPDATE_TEXT:                   # nothing more urgent: say the ESP32 can be updated
+            line, col = UPDATE_TEXT[upd], BLUE
         fx = 6
         if self.cursor == self.n + 1:                             # footer selected: a click shows all alarms
             d.rectangle([0, FOOT_Y + 1, W, FOOT_Y + 19], fill=(32, 38, 48))
@@ -154,6 +163,10 @@ class Screen:
     # ------------------------------------------------------------ gate calibration
     def take_outbox(self):
         out, self.outbox = self.outbox, []
+        return out
+
+    def take_actions(self):
+        out, self.actions = self.actions, []
         return out
 
     def cal_key(self):
@@ -237,22 +250,31 @@ class Screen:
         img = Image.new("RGB", (W, H), BG)
         d = ImageDraw.Draw(img)
         alarms = list(snap["alarms"])
+        self.esp_update = upd = snap.get("esp_update")
         d.rectangle([0, 0, W, HEAD_H - 1], fill=RED if alarms else GREEN)
         d.text((6, 4), "ALARMS", font=self.f_head, fill=(0, 0, 0))
         cnt = str(len(alarms))
         d.text((W - 6 - d.textlength(cnt, font=self.f_head), 4), cnt, font=self.f_head, fill=(0, 0, 0))
-        self.alarm_top = max(0, min(self.alarm_top, len(alarms) - self.ALARM_ROWS))
+        rows = self.ALARM_ROWS - (2 if upd in UPDATE_TEXT else 0)
+        self.alarm_top = max(0, min(self.alarm_top, len(alarms) - rows))
         y = HEAD_H + 6
+        if upd in UPDATE_TEXT:                                    # ESP32 program update: two lines on top
+            d.text((8, y), {"available": "ESP32: NEW PROGRAM ON THE HUB", "busy": "ESP32: UPDATING...",
+                            "usb": "ESP32: OLD PROGRAM, NO WI-FI UPDATES"}[upd], font=self.f_small, fill=BLUE)
+            d.text((8, y + 18), {"available": "hold the knob to install it over Wi-Fi",
+                                 "busy": "the gates restart in a moment",
+                                 "usb": "flash it by USB once (docs: section 9)"}[upd], font=self.f_small, fill=DIM)
+            y += 40
         if not alarms:
             d.text((8, y), "NO ALARMS", font=self.f_row, fill=GREEN)
-        for i, text in enumerate(alarms[self.alarm_top:self.alarm_top + self.ALARM_ROWS], self.alarm_top + 1):
+        for i, text in enumerate(alarms[self.alarm_top:self.alarm_top + rows], self.alarm_top + 1):
             d.text((8, y), "%d." % i, font=self.f_small, fill=DIM)
             d.text((34, y), text[:38], font=self.f_small, fill=FG)
             y += 20
-        foot = "click: back"
-        if len(alarms) > self.ALARM_ROWS:
+        foot = "click: back    hold: update ESP32" if upd == "available" else "click: back"
+        if len(alarms) > rows:
             foot = "turn: scroll (%d-%d of %d)    click: back" % (
-                self.alarm_top + 1, min(len(alarms), self.alarm_top + self.ALARM_ROWS), len(alarms))
+                self.alarm_top + 1, min(len(alarms), self.alarm_top + rows), len(alarms))
         d.text((8, H - 20), foot, font=self.f_small, fill=DIM)
         return img
 
@@ -311,6 +333,9 @@ class Screen:
             controller._say("HOLD = MANUAL MODE", now)
 
     def hold(self, controller, now):
+        if self.page == "alarms" and self.esp_update == "available":
+            self.actions.append("esp_update")             # stay on the ALARMS screen to watch it
+            return
         if self.page in ("stats", "alarms", "cal"):
             self.page, self.cal_adjust = "main", False
             return

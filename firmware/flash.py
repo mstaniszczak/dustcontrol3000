@@ -3,7 +3,7 @@
 
 Run it on your computer with the board connected over USB:
 
-    python firmware/flash.py controller                       gate controller (ESP32): config.py, gates.py, main.py
+    python firmware/flash.py controller                       gate controller (ESP32): config.py + the program
     python firmware/flash.py controller --firmware FILE.bin   new board: erase it, write MicroPython, then the program
     python firmware/flash.py remote --station bench2          bench remote (ESP32-C3), for the bench named bench2
     python firmware/flash.py remote --station bench2 --hub-mac 34:85:18:aa:bb:cc
@@ -27,10 +27,18 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 TARGETS = {
     # folder, files, MicroPython address, needs the MQTT library
-    "controller": ("gate-controller", ["config.py", "gates.py", "main.py"], "0x1000", True),
+    # main.py (the loader) goes last: until it is there the old program keeps running
+    "controller": ("gate-controller", ["config.py", "gates.py", "ota.py", "app.py", "main.py"], "0x1000", True),
     "remote": ("remote", ["config.py", "main.py"], "0x0", False),
 }
 PLACEHOLDERS = ("CHANGE_ME", "YOUR_WIFI", "YOUR_WIFI_PASSWORD")
+# run on the board after a USB flash: no update on trial, no backups or half-downloaded files from Wi-Fi updates
+CLEAR_OTA = ("import os\n"
+             "for f in ('ota.json', 'app.py.bak', 'gates.py.bak', 'app.py.new', 'gates.py.new'):\n"
+             "    try:\n"
+             "        os.remove(f)\n"
+             "    except OSError:\n"
+             "        pass\n")
 
 
 def run(cmd, check=True, quiet=False):
@@ -192,6 +200,8 @@ def main(argv=None):
         sys.exit("ERROR: could not upload the files.  Unplug and replug the board, close other programs using the port\n"
                  "       (e.g. an open REPL) and try again.  Remote: press RESET and run the script within 10 s.")
 
+    if args.target == "controller":     # a USB flash is the known-good version: forget any update on trial
+        run(py("mpremote", "connect", port, "exec", CLEAR_OTA), check=False, quiet=True)
     if need_mqtt:
         code, _ = run(py("mpremote", "connect", port, "exec", "import umqtt.simple"), check=False, quiet=True)
         if code != 0:

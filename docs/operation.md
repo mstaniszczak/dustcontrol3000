@@ -73,6 +73,15 @@ selected and click: the `ALARMS` screen lists them all.
 | `NO THRESHOLDS: <machine>` | `start_w` / `stop_w` not set yet; the machine is ignored |
 | `2 MACHINES RUNNING` | both gates are open, suction is split |
 | `<machine>: GATE CLOSED` | MANUAL mode, a machine runs behind a closed gate |
+
+### Updating the gate controller
+
+When the hub has a newer controller program than the ESP32 runs (after `install.sh --update`), the footer says
+`ESP32 UPDATE: SEE ALARMS` in blue and the ALARMS screen starts with two blue lines. Stop the vacuum, open ALARMS and
+**hold** the knob: `ESP32 UPDATE STARTED`, `ESP32 RESTARTING WITH NEW VERSION`, then `ESP32 UPDATED` (about half a
+minute; the gates stay where they are and do not move meanwhile). If something fails the old program keeps
+running and the footer tells why. `ESP32: USB FLASH ONCE FOR UPDATES` means the controller's firmware is older than
+this feature: flash it by USB once. With `esp32_update: auto` this all happens by itself when the shop is idle.
 | `WAITING FOR GATES` | the vacuum is wanted, but the controller has not confirmed the gates yet |
 
 The bottom line also shows `ESP OK` / `MQTT OK`, the links to the gate controller and the broker.
