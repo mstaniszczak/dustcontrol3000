@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12161b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Dust Control 3000</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%234c9be8'/%3E%3Ccircle cx='12' cy='12' r='6' fill='none' stroke='%230b0e12' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0f1216;--bar:#12161b;--card:#171b21;--line:#232932;--line2:#3a4250;--fg:#e6e9ee;--fg2:#c3c9d2;--dim:#8b94a1;
+--green:#3ecf8e;--green-bg:#13261d;--green-line:#1f4a36;--amber:#f2a93b;--red:#ff6b6b;--red-bg:#2a1416;--red-line:#5a2328;
+--blue:#4c9be8;--blue-bg:#10213a;--blue-line:#24477a;--btn:#1f242c;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0b0e12;color:var(--fg);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+a{color:#8fc1f2;text-decoration:none}
+.app{max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column}
+header{position:sticky;top:0;z-index:5;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) 16px 12px;display:flex;flex-direction:column;gap:12px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.04em}
+.sub{font-size:12px;color:var(--dim)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font:600 11px var(--mono);padding:4px 7px;border-radius:6px;background:var(--btn);color:var(--dim);white-space:nowrap}
+.chip.ok{background:var(--green-bg);color:var(--green)}.chip.bad{background:var(--red-bg);color:#ff8f8f}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#0b0e12;border:1px solid var(--line);border-radius:12px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--dim);font-weight:800;font-size:14px;letter-spacing:.06em}
+.seg button.on.auto{background:var(--blue);color:#0b0e12}.seg button.on.manual{background:var(--amber);color:#0b0e12}
+main{flex:1;padding:14px 12px 96px;display:flex;flex-direction:column;gap:10px}
+.banner{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;font-size:13px}
+.banner.red{background:var(--red-bg);border:1px solid var(--red-line);color:#ffb3b3}
+.banner.info{background:var(--btn);border:1px solid var(--line2);color:var(--fg2)}
+.banner .grow{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.vac{display:flex;align-items:center;gap:14px;padding:14px}
+.vac .ico{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--btn);color:var(--dim)}
+.vac .ico.on{background:var(--green-bg);color:var(--green)}
+.vac .txt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.lbl{font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.08em}
+.big{font:600 18px var(--mono)}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--btn);font-size:13px;font-weight:600}
+.btn.amber{background:var(--amber);border-color:var(--amber);color:#0b0e12}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#0b0e12;font-weight:700}
+.btn.ghost{background:transparent;border-color:#2c3440;color:var(--fg2)}
+.sect{display:flex;justify-content:space-between;align-items:baseline;padding:6px 4px 0}
+.sect h2{margin:0;font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.08em}
+.gate{display:flex;align-items:stretch;overflow:hidden}
+.gate.open{border-color:var(--green-line)}
+.gate .main{flex:1;min-height:58px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:transparent;border:0;text-align:left}
+.gate .main:disabled{opacity:1;cursor:default}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line2);flex:none}
+.gate .names{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.gate .name{font-size:15px;font-weight:600;color:var(--fg2)}
+.gate.open .name{color:var(--fg)}
+.pill{font:600 12px var(--mono);padding:4px 8px;border-radius:6px;background:var(--btn);color:#9aa3af;white-space:nowrap}
+.pill.green{background:var(--green-bg);color:var(--green)}.pill.amber{background:#2c2312;color:var(--amber)}.pill.red{background:var(--red-bg);color:#ff8f8f}
+.gate .cal{width:48px;display:flex;align-items:center;justify-content:center;border:0;border-left:1px solid var(--line);background:transparent;color:var(--dim)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bar);border-top:1px solid var(--line);padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
+nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{min-height:50px;border:0;background:transparent;color:var(--dim);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav button.on{color:var(--blue)}
+.calhead{background:var(--amber);color:#0b0e12;border:0;padding:calc(12px + env(safe-area-inset-top)) 10px 12px 4px;flex-direction:row;align-items:center;gap:4px}
+.back{width:44px;height:44px;border:0;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center}
+.pulse{padding:18px 16px;display:flex;flex-direction:column;gap:16px}
+.pm{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pm .step{width:68px;height:68px;border-radius:16px;border:1px solid var(--line2);background:var(--btn);display:flex;align-items:center;justify-content:center}
+.us{display:flex;flex-direction:column;align-items:center}
+.us b{font:600 46px/1 var(--mono)}
+.track{position:relative;height:34px}
+.track .bar{position:absolute;left:0;right:0;top:15px;height:4px;border-radius:2px;background:#262c35}
+.track .mk{position:absolute;top:9px;width:4px;height:16px;border-radius:2px;margin-left:-2px}
+.track .knob{position:absolute;top:5px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--amber);border:3px solid var(--bg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.save{min-height:72px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-weight:600;font-size:14px}
+.save small{font:500 12px var(--mono)}
+.save.o{border:1px solid var(--green-line);background:var(--green-bg);color:var(--green)}
+.save.c{border:1px solid var(--line2);background:var(--btn)}
+.opt{min-height:44px;border-radius:10px;border:1px solid var(--line2);background:var(--btn);color:var(--fg2);font:600 13px var(--mono)}
+.opt.on{background:var(--amber);border-color:var(--amber);color:#0b0e12}.opt.g.on{background:var(--green);border-color:var(--green)}
+.note{margin:0;font-size:12px;line-height:1.45;color:var(--dim)}
+.alarm{display:flex;gap:12px;padding:14px;border-color:#3a2326}
+.alarm .n{font:13px var(--mono);color:#ff8f8f}
+.upd{padding:16px;background:var(--blue-bg);border:1px solid var(--blue-line);border-radius:16px;display:flex;flex-direction:column;gap:12px;color:#cfe3f8}
+.upd dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px}.upd dt{color:#8ea9c8}.upd dd{margin:0;font-family:var(--mono)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{padding:12px;display:flex;flex-direction:column;gap:4px}.kpi b{font:600 16px var(--mono)}
+.chart{height:120px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid #2c3440}
+.chart div{flex:1;min-height:2px;border-radius:3px 3px 0 0;background:var(--blue)}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+th,td{padding:11px 8px;text-align:right;border-bottom:1px solid #222831}
+th:first-child,td:first-child{text-align:left;padding-left:12px}th:last-child,td:last-child{padding-right:12px}
+thead th{font-size:11px;font-weight:600;color:var(--dim);letter-spacing:.06em}
+td{font:13px var(--mono)}tbody th{font-weight:600}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+tfoot th,tfoot td{color:var(--amber);font-weight:700;border-top:1px solid var(--line2);border-bottom:0}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;max-width:92%;background:#262c35;border:1px solid var(--line2);color:var(--fg);padding:10px 16px;border-radius:12px;font:600 13px var(--mono);box-shadow:0 8px 24px #0008}
+.login{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
+.dots{display:flex;gap:12px;min-height:16px}.dots span{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2)}.dots span.f{background:var(--fg);border-color:var(--fg)}
+.keys{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.keys button{height:64px;border-radius:16px;border:1px solid var(--line2);background:var(--btn);font:600 22px var(--mono)}
+.err{color:#ff8f8f;font-size:13px;min-height:18px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="login" id="login" hidden>
+    <h1>DUST CONTROL 3000</h1>
+    <span class="sub">Enter the PIN</span>
+    <div class="dots" id="dots"></div>
+    <div class="keys" id="keys"></div>
+    <div class="err" id="loginErr" role="alert"></div>
+  </div>
+  <div id="shell" hidden style="display:flex;flex-direction:column;flex:1"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const ICON = {
+  back: '<path d="m15 6-6 6 6 6"/>', chev: '<path d="m9 6 6 6-6 6"/>', warn: '<path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5"/><path d="M12 18h.01"/>',
+  fan: '<circle cx="12" cy="12" r="8"/><path d="M12 4c2 3 2 5 0 8s-2 5 0 8"/>', minus: '<path d="M5 12h14"/>', plus: '<path d="M5 12h14M12 5v14"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  gates: '<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/>',
+  stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  down: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/>',
+};
+const icon = (n, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+
+const ui = {view: "gates", cal: null, statsR: 1, stats: null, statsAt: 0};
+let S = null, session = {pin: false, authed: false, control: false}, online = false, lastNotice = null;
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const r = await fetch(path, Object.assign({credentials: "same-origin", cache: "no-store"}, opt));
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error(data.error || ("HTTP " + r.status)); e.status = r.status; throw e; }
+  return data;
+}
+async function cmd(c) {
+  if (!session.control) return toast(session.pin ? "Enter the PIN" : "View only: set web.pin in config.yaml");
+  try { await api("/api/cmd", c); } catch (e) { if (e.status === 403) return start(); toast(e.message); }
+}
+let toastT = 0;
+function toast(t) {
+  const el = $("#toast"); el.textContent = t; el.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 3500);
+}
+
+// ---------------------------------------------------------------- login
+let pinBuf = "";
+function showLogin() {
+  $("#shell").hidden = true; $("#login").hidden = false;
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"];
+  $("#keys").innerHTML = keys.map((k) => `<button data-k="${k}" aria-label="${k === "⌫" ? "Delete" : k}">${k}</button>`).join("");
+  drawDots();
+}
+function drawDots() { $("#dots").innerHTML = Array.from({length: Math.max(4, pinBuf.length)}, (_, i) => `<span class="${i < pinBuf.length ? "f" : ""}"></span>`).join(""); }
+$("#keys").addEventListener("click", async (e) => {
+  const k = e.target.closest("button")?.dataset.k; if (!k) return;
+  $("#loginErr").textContent = "";
+  if (k === "⌫") pinBuf = pinBuf.slice(0, -1);
+  else if (k === "OK") {
+    try { await api("/api/login", {pin: pinBuf}); pinBuf = ""; return start(); }
+    catch (err) { $("#loginErr").textContent = err.message; pinBuf = ""; }
+  } else if (pinBuf.length < 12) pinBuf += k;
+  drawDots();
+});
+
+// ---------------------------------------------------------------- live state
+let es = null, pollT = 0, watchdog = 0;
+function connect() {
+  if (es) es.close();
+  es = new EventSource("/api/events");
+  es.onmessage = (ev) => { try { setState(JSON.parse(ev.data)); } catch (e) {} };
+  es.onerror = () => { setOnline(false); es.close(); es = null; clearTimeout(pollT); pollT = setTimeout(reconnect, 3000); };
+}
+async function reconnect() {
+  try { const s = await api("/api/session"); session = s; if (s.pin && !s.authed) return showLogin(); connect(); }
+  catch (e) { pollT = setTimeout(reconnect, 3000); }
+}
+function setState(s) {
+  if (!s || !Array.isArray(s.rows)) return;      // the hub has not finished its first pass yet
+  S = s; setOnline(true);
+  clearTimeout(watchdog); watchdog = setTimeout(() => setOnline(false), 40000);
+  if (s.notice && s.notice !== lastNotice) toast(s.notice);
+  lastNotice = s.notice;
+  render();
+}
+function setOnline(v) { if (online !== v) { online = v; render(); } }
+
+// ---------------------------------------------------------------- views
+function gateView(row) {
+  const st = row.state;
+  if (st === "OPEN") return ["OPEN", "green"];
+  if (st === "CLOSED") return ["CLOSED", ""];
+  if (st === "MOVING") return ["MOVING", "amber"];
+  if (st === "UNKNOWN") return row.calibrated === false ? ["NO CAL.", "red"] : ["READY", ""];
+  return ["?", "red"];
+}
+function machineLine(row) {
+  const w = row.watts == null ? null : Math.round(row.watts) + " W";
+  switch (row.machine) {
+    case "RUNNING": return "running · " + w;
+    case "IDLE": return "idle · " + w;
+    case "NO THRESHOLDS": return "no thresholds · " + (w || "--");
+    case null: case undefined: return row.active ? "extraction on" : row.station ? "button / remote" : "";
+    default: return "plug offline";
+  }
+}
+function headerHtml() {
+  const manual = S && S.mode === "MANUAL";
+  const chip = (ok, t) => `<span class="chip ${ok ? "ok" : "bad"}">${t} ${ok ? "OK" : "--"}</span>`;
+  return `<header><div class="hrow"><div><h1>DUST CONTROL 3000</h1><div class="sub">${session.control ? "Workshop" : "View only"}</div></div>
+    <div class="chips">${online ? chip(S && S.esp_online, "ESP") + chip(S && S.mqtt_ok, "MQTT") : '<span class="chip bad">HUB --</span>'}</div></div>
+    <div class="seg" role="group" aria-label="Mode">
+      <button class="auto ${!manual ? "on" : ""}" aria-pressed="${!manual}" data-act="mode" data-v="AUTO" ${session.control ? "" : "disabled"}>AUTO</button>
+      <button class="manual ${manual ? "on" : ""}" aria-pressed="${manual}" data-act="mode" data-v="MANUAL" ${session.control ? "" : "disabled"}>MANUAL</button>
+    </div></header>`;
+}
+function navHtml() {
+  const n = S ? S.alarms.length : 0;
+  const b = (v, ic, t) => `<button class="${ui.view === v ? "on" : ""}" data-act="view" data-v="${v}" ${ui.view === v ? 'aria-current="page"' : ""}>${icon(ic)}${t}</button>`;
+  return `<nav aria-label="Sections"><div class="in">${b("gates", "gates", "Gates")}${S && S.stats ? b("stats", "stats", "Statistics") : ""}${b("alarms", "bell", "Alarms" + (n ? " · " + n : ""))}</div></nav>`;
+}
+function offlineBanner() {
+  return online ? "" : `<div class="banner red">${icon("warn", 18)}<span class="grow">No connection to the hub. Retrying…</span></div>`;
+}
+function viewGates() {
+  if (!S) return `<div class="sub" style="padding:20px;text-align:center">Waiting for the hub…</div>`;
+  const manual = S.mode === "MANUAL";
+  const anyRun = S.rows.filter((r) => r.machine === "RUNNING").map((r) => r.label);
+  let h = offlineBanner();
+  if (!session.control) h += `<div class="banner info"><span class="grow">${session.pin ? "Enter the PIN to control." : "View only. Set <b>web.pin</b> in config.yaml to control the system from here."}</span></div>`;
+  if (S.alarms.length) h += `<button class="banner red" data-act="view" data-v="alarms" style="border:1px solid var(--red-line);text-align:left">${icon("warn", 18)}<span class="grow">${esc(S.alarms[0])}${S.alarms.length > 1 ? ` <span style="color:#c98a8a">· +${S.alarms.length - 1} more</span>` : ""}</span>${icon("chev", 16)}</button>`;
+  const sub = S.cleaning ? (S.station ? S.station + " · extraction on" : "cleaning") : anyRun.length ? anyRun.join(", ") + " running" : "waiting for a machine";
+  h += `<section class="card vac"><div class="ico ${S.vacuum ? "on" : ""}">${icon("fan", 24)}</div>
+    <div class="txt"><span class="lbl">VACUUM</span><span class="big" style="color:${S.vacuum ? "var(--green)" : "var(--dim)"}">${S.vacuum ? "ON" : "OFF"}</span><span class="sub">${esc(sub)}</span></div>
+    <button class="btn ${S.cleaning ? "amber" : ""}" data-act="clean" ${session.control ? "" : "disabled"}>${S.cleaning ? "Stop" : "Clean"}</button></section>`;
+  h += `<div class="sect"><h2>GATES</h2><span class="sub">${manual ? "tap = open / close" : "tap a bench = start / stop"}</span></div>`;
+  for (const r of S.rows) {
+    const [txt, col] = gateView(r);
+    const open = r.state === "OPEN";
+    const can = session.control && (manual || (r.station && r.machine == null));
+    const dot = col === "red" ? "var(--red)" : open ? "var(--green)" : r.state === "MOVING" ? "var(--amber)" : "var(--line2)";
+    h += `<div class="card gate ${open ? "open" : ""}">
+      <button class="main" data-act="${manual ? "toggle" : "station"}" data-v="${esc(manual ? r.gate : r.station)}" ${can ? "" : "disabled"} aria-label="${esc(r.label)}, ${txt}">
+        <span class="dot" style="background:${dot}"></span>
+        <span class="names"><span class="name">${esc(r.label)}${r.want_open && !open ? ' <span style="color:var(--amber)">›</span>' : ""}</span><span class="sub">${esc(machineLine(r))}</span></span>
+        <span class="pill ${col}">${txt}</span></button>
+      ${manual && session.control ? `<button class="cal" data-act="cal" data-v="${esc(r.gate)}" aria-label="Calibrate ${esc(r.label)}">${icon("sliders", 18)}</button>` : ""}
+    </div>`;
+  }
+  return h;
+}
+const STEPS = [10, 2, 50];
+function viewCal() {
+  const c = ui.cal, row = S && S.rows.find((r) => r.gate === c.gate);
+  if (!row) { ui.view = "gates"; return viewGates(); }
+  const manual = S.mode === "MANUAL";
+  const saved = row.cal || [null, null];
+  const pos = (v) => ((v - 500) / 2000 * 100).toFixed(1) + "%";
+  const [stt] = gateView(row);
+  const dis = !manual || !session.control ? "disabled" : "";
+  return `${offlineBanner()}${manual ? "" : '<div class="banner red">' + icon("warn", 18) + '<span class="grow">Calibration works only in MANUAL mode.</span></div>'}
+  <section class="card pulse">
+    <div class="hrow"><span class="lbl">SERVO PULSE</span><span class="sub">500 – 2500 µs</span></div>
+    <div class="pm">
+      <button class="step" data-act="nudge" data-v="-1" aria-label="Pulse down by ${STEPS[c.stepI]} µs" ${dis}>${icon("minus", 26, 2.4)}</button>
+      <div class="us"><b style="color:${c.moved ? "var(--amber)" : "var(--fg)"}">${c.us}</b><span class="sub">µs</span></div>
+      <button class="step" data-act="nudge" data-v="1" aria-label="Pulse up by ${STEPS[c.stepI]} µs" ${dis}>${icon("plus", 26, 2.4)}</button>
+    </div>
+    <div class="track" aria-hidden="true"><div class="bar"></div>
+      ${saved[0] != null ? `<div class="mk" style="left:${pos(saved[0])};background:var(--green)"></div>` : ""}
+      ${saved[1] != null ? `<div class="mk" style="left:${pos(saved[1])};background:#9aa3af"></div>` : ""}
+      <div class="knob" style="left:${pos(c.us)}"></div></div>
+    <div><div class="sub" style="margin-bottom:8px">Step</div><div class="grid3" role="group" aria-label="Step size">
+      ${STEPS.map((v, i) => `<button class="opt ${i === c.stepI ? "on" : ""}" aria-pressed="${i === c.stepI}" data-act="stepsize" data-v="${i}">${v} µs</button>`).join("")}</div></div>
+    <p class="note">The servo holds each new position for 1.5 s, then lets go. Stop about 1 mm before the blade hits the end stop.</p>
+  </section>
+  <section class="grid2">
+    <button class="save o" data-act="save" data-v="open" ${dis || (c.moved ? "" : "disabled")}>Save as OPEN<small>now ${saved[0] ?? "—"} µs</small></button>
+    <button class="save c" data-act="save" data-v="closed" ${dis || (c.moved ? "" : "disabled")}>Save as CLOSED<small>now ${saved[1] ?? "—"} µs</small></button>
+    <button class="btn ghost" style="min-height:52px" data-act="test" data-v="open" ${dis || (saved[0] == null ? "disabled" : "")}>Test open</button>
+    <button class="btn ghost" style="min-height:52px" data-act="test" data-v="closed" ${dis || (saved[1] == null ? "disabled" : "")}>Test closed</button>
+  </section>
+  <p class="note" style="text-align:center">Gate state: ${stt}${c.moved ? " · moved, not saved" : ""}</p>`;
+}
+function viewAlarms() {
+  if (!S) return "";
+  let h = offlineBanner();
+  const u = S.esp_update;
+  if (u) {
+    const title = {available: "ESP32: new program on the hub", busy: "ESP32: updating…", usb: "ESP32: old program, no Wi-Fi updates"}[u];
+    h += `<section class="upd"><div class="hrow" style="justify-content:flex-start">${icon("down", 22)}<b style="font-size:15px">${title}</b></div>
+      <dl><dt>On the ESP32</dt><dd>${esc(S.esp_fw || "—")}</dd><dt>On the hub</dt><dd>${esc(S.hub_fw || "—")}</dd></dl>
+      ${u === "available" ? `<button class="btn blue" style="min-height:48px" data-act="update" ${session.control ? "" : "disabled"}>Install over Wi-Fi</button>` : ""}
+      ${u === "busy" ? '<span class="sub" style="color:#8ea9c8">The gates restart in a moment.</span>' : ""}
+      ${u === "usb" ? '<span class="sub" style="color:#8ea9c8">Flash it by USB once (docs: section 9); after that updates go over Wi-Fi.</span>' : ""}</section>`;
+  }
+  h += `<div class="sect"><h2>ACTIVE</h2><span class="sub">${S.alarms.length}</span></div>`;
+  if (!S.alarms.length) h += `<div class="card" style="padding:28px 14px;text-align:center;color:var(--green);background:var(--green-bg);border-color:var(--green-line);font-weight:600">No alarms</div>`;
+  S.alarms.forEach((a, i) => { h += `<div class="card alarm"><span class="n">${i + 1}.</span><span style="flex:1;font-weight:600">${esc(a)}</span></div>`; });
+  if (session.pin && session.authed) h += `<button class="btn ghost" style="align-self:center;margin-top:16px" data-act="logout">Log out of this phone</button>`;
+  return h;
+}
+const fe = (wh) => wh >= 1000 ? (wh / 1000).toFixed(2) + " kWh" : Math.round(wh) + " Wh";
+const ft = (s) => { const m = Math.round(s / 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+function viewStats() {
+  const d = ui.stats;
+  let h = offlineBanner();
+  const ranges = d ? d.ranges : ["TODAY", "7 DAYS", "30 DAYS", "6 MONTHS", "YEAR", "ALL TIME"];
+  h += `<div class="grid3" role="group" aria-label="Range">${ranges.map((r, i) => `<button class="opt g ${i === ui.statsR ? "on" : ""}" aria-pressed="${i === ui.statsR}" data-act="range" data-v="${i}" style="font-family:inherit">${esc(r.charAt(0) + r.slice(1).toLowerCase())}</button>`).join("")}</div>`;
+  if (!d) return h + `<div class="sub" style="padding:20px;text-align:center">Loading…</div>`;
+  h += `<section class="kpis"><div class="card kpi"><span class="lbl">ENERGY</span><b style="color:var(--amber)">${fe(d.total.wh)}</b></div>
+    <div class="card kpi"><span class="lbl">RUN TIME</span><b>${ft(d.total.run_s)}</b></div>
+    <div class="card kpi"><span class="lbl">COST</span><b>${d.cost == null ? "—" : d.cost.toFixed(2) + " " + esc(d.currency)}</b></div></section>`;
+  const days = [];                       // days without any energy are missing from the database: fill them in
+  for (const [day, wh] of d.days) {
+    if (days.length) {
+      const t = new Date(days[days.length - 1][0] + "T12:00:00");
+      for (t.setDate(t.getDate() + 1); t.toISOString().slice(0, 10) < day; t.setDate(t.getDate() + 1)) days.push([t.toISOString().slice(0, 10), 0]);
+    }
+    days.push([day, wh]);
+  }
+  if (days.length > 1) {
+    const MAXB = 40, per = Math.ceil(days.length / MAXB), bars = [];
+    for (let i = 0; i < days.length; i += per) { const g = days.slice(i, i + per); bars.push([g[0][0], g.reduce((a, x) => a + x[1], 0)]); }
+    const peak = Math.max(...bars.map((b) => b[1]), 1);
+    h += `<section class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <div class="hrow"><span class="lbl">ENERGY PER ${per > 1 ? per + " DAYS" : "DAY"}</span><span class="sub">peak ${fe(peak)}</span></div>
+      <div class="chart" role="img" aria-label="Bar chart of energy use">${bars.map((b) => `<div title="${b[0]}: ${fe(b[1])}" style="height:${(b[1] / peak * 100).toFixed(1)}%"></div>`).join("")}</div>
+      <div class="hrow sub"><span>${days[0][0]}</span><span>${days[days.length - 1][0]}</span></div></section>`;
+  }
+  h += `<div class="card" style="overflow:hidden"><table><thead><tr><th scope="col" style="width:40%">MACHINE</th><th scope="col" style="width:22%">ENERGY</th><th scope="col" style="width:20%">RUN</th><th scope="col" style="width:18%">STARTS</th></tr></thead><tbody>
+    ${d.rows.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td style="color:${r.wh > 0 ? "var(--green)" : "var(--dim)"}">${fe(r.wh)}</td><td>${ft(r.run_s)}</td><td style="color:#9aa3af">${r.starts}</td></tr>`).join("")}
+    </tbody><tfoot><tr><th scope="row">Total</th><td>${fe(d.total.wh)}</td><td>${ft(d.total.run_s)}</td><td>${d.total.starts}</td></tr></tfoot></table></div>
+    <p class="note" style="padding:0 4px">Energy comes from the Shelly plug meters, so it includes standby power. <a href="/stats">Full table with any dates</a></p>`;
+  return h;
+}
+async function loadStats() {
+  try { ui.stats = await api("/api/stats?r=" + ui.statsR); ui.statsAt = Date.now(); } catch (e) { if (e.status === 403) return start(); }
+  if (ui.view === "stats") render();
+}
+
+function render() {
+  const shell = $("#shell");
+  if (shell.hidden) return;
+  if (ui.view === "cal" && ui.cal) {
+    const row = S && S.rows.find((r) => r.gate === ui.cal.gate);
+    shell.innerHTML = `<header class="calhead"><button class="back" data-act="view" data-v="gates" aria-label="Back to gates">${icon("back", 22, 2.2)}</button>
+      <div style="flex:1"><div style="font-size:11px;font-weight:700;letter-spacing:.08em">CALIBRATE · MANUAL MODE</div><h1 style="font-size:21px">${esc(row ? row.label : ui.cal.gate)}</h1></div>
+      <span class="pill" style="background:#0b0e12;color:${ui.cal.moved ? "var(--amber)" : "#9aa3af"}">${ui.cal.moved ? "MOVED" : "READY"}</span></header>
+      <main style="padding-bottom:30px">${viewCal()}</main>`;
+    return;
+  }
+  const body = ui.view === "alarms" ? viewAlarms() : ui.view === "stats" ? viewStats() : viewGates();
+  shell.innerHTML = headerHtml() + `<main>${body}</main>` + navHtml();
+}
+
+// ---------------------------------------------------------------- actions
+let calSend = null, calBusy = false;
+async function sendCal() {               // the newest pulse wins; at most one request on the way
+  if (calBusy || calSend == null) return;
+  calBusy = true; const us = calSend; calSend = null;
+  await cmd({cal: {gate: ui.cal.gate, us}});
+  calBusy = false; if (calSend != null) sendCal();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
+  const v = b.dataset.v;
+  switch (b.dataset.act) {
+    case "view": ui.view = v; if (v === "stats" && (!ui.stats || Date.now() - ui.statsAt > 30000)) loadStats(); render(); window.scrollTo(0, 0); break;
+    case "mode": cmd({mode: v}); break;
+    case "clean": cmd({cleaning: "toggle"}); break;
+    case "toggle": cmd({toggle: v}); break;
+    case "station": cmd({station: v}); break;
+    case "update": cmd({esp_update: true}); break;
+    case "cal": {
+      const row = S.rows.find((r) => r.gate === v), saved = row.cal || [null, null];
+      const here = row.state === "OPEN" ? saved[0] : row.state === "CLOSED" ? saved[1] : null;
+      ui.cal = {gate: v, us: here ?? 1500, stepI: 0, moved: false}; ui.view = "cal"; render(); window.scrollTo(0, 0); break;
+    }
+    case "nudge": {
+      const c = ui.cal; c.us = Math.max(500, Math.min(2500, c.us + Number(v) * STEPS[c.stepI])); c.moved = true;
+      calSend = c.us; sendCal(); render(); break;
+    }
+    case "stepsize": ui.cal.stepI = Number(v); render(); break;
+    case "save": cmd({cal: {gate: ui.cal.gate, save: v}}); ui.cal.moved = false; render(); break;
+    case "test": {
+      const row = S.rows.find((r) => r.gate === ui.cal.gate), saved = row.cal || [];
+      cmd({cal: {gate: ui.cal.gate, test: v}}); ui.cal.us = (v === "open" ? saved[0] : saved[1]) ?? ui.cal.us; ui.cal.moved = false; render(); break;
+    }
+    case "range": ui.statsR = Number(v); ui.stats = null; render(); loadStats(); break;
+    case "logout": api("/api/logout", {}).then(start); break;
+  }
+});
+setInterval(() => { if (ui.view === "stats" && online) loadStats(); }, 60000);
+
+// ---------------------------------------------------------------- start
+async function start() {
+  try { session = await api("/api/session"); }
+  catch (e) { $("#login").hidden = true; $("#shell").hidden = false; online = false; render(); return setTimeout(start, 3000); }
+  if (session.pin && !session.authed) { if (es) { es.close(); es = null; } return showLogin(); }
+  $("#login").hidden = true; $("#shell").hidden = false;
+  try { setState(await api("/api/state")); } catch (e) {}
+  connect();
+}
+start();
+</script>
+</body>
+</html>

@@ -63,6 +63,7 @@ class Config:
     stations: Dict[str, Station] = field(default_factory=dict)
     hub_button: dict = field(default_factory=dict)
     firmware: dict = field(default_factory=lambda: {"esp32_update": "manual"})
+    web: dict = field(default_factory=lambda: {"port": 8080, "pin": None})
 
     @property
     def gate_names(self) -> List[str]:
@@ -95,6 +96,7 @@ def parse(raw: dict) -> Config:
             machines=machines, gates=gates, vacuum=raw.get("vacuum", {"mode": "manual"}),
             display=raw.get("display", {}), encoder=raw.get("encoder", {}), stats=_stats(raw.get("stats")),
             hub_button=dict(raw.get("hub_button") or {}), firmware=_firmware(raw.get("firmware")))
+        cfg.web = _web(raw.get("web"), cfg.stats)
         if raw.get("stations"):
             for name, s in raw["stations"].items():
                 cfg.stations[name] = Station(name, s.get("label", name.upper()), s["gate"])
@@ -148,6 +150,24 @@ def parse(raw: dict) -> Config:
     if cfg.firmware["esp32_update"] not in ("manual", "auto", "off"):
         raise ConfigError("firmware.esp32_update must be manual, auto or off")
     return cfg
+
+
+def _web(raw, stats) -> dict:
+    """The web page for phones (and the statistics page, and the ESP32 update files) on one port.
+    Without a PIN the page only shows the state; with one it can also control the system."""
+    w = dict(raw or {})
+    port = w.get("port", stats.get("web_port", 8080))      # old configs: the statistics page's port
+    try:
+        w["port"] = int(port or 0)
+    except (TypeError, ValueError):
+        raise ConfigError("web.port must be a number (0 = no web server)")
+    pin = w.get("pin")
+    if pin is not None:
+        pin = str(pin).strip()
+        if not (pin.isdigit() and 4 <= len(pin) <= 12):
+            raise ConfigError('web.pin must be 4 to 12 digits, in quotes, e.g. pin: "4711"')
+    w["pin"] = pin
+    return w
 
 
 def _firmware(raw) -> dict:

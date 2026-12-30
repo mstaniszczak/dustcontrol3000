@@ -64,7 +64,7 @@ has its own `PRINT_LIST.txt`
 |---|---|---|
 | `open_slide_base`, `open_slide_roof` | 1 + 1 | inner (blade) face |
 | `open_slide_frame_straight`, `open_slide_frame_pinion` | 1 + 1 | flat (the frame is two rails: the slot is open at both ends) |
-| `open_slide_blade` | 1 | flat (the long blade with the window: 111 mm at 50 mm pipe, 219 mm at 110 mm; on a bed smaller than that the script makes a plain blade and moves the pinion past the bore) |
+| `open_slide_blade` | 1 | flat (exported turned over: the small end-stop tab is on the bed face; the long blade with the window: 146 mm at 50 mm pipe, 254 mm at 110 mm; on a bed smaller than that the script makes a plain blade and moves the pinion past the bore) |
 | or `open_slide_blade_black` + `open_slide_blade_marks` | 1 | two colours instead of `open_slide_blade`, see below |
 | `open_slide_pinion` | 1 | gear |
 | `open_slide_servo_cap` | 1 | top face |

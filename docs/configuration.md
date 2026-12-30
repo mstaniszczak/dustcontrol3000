@@ -99,7 +99,20 @@ Either way the hub publishes `ON` / `OFF` on `dust/vacuum/request`, so other aut
 | `db_path` | `data/stats.db` | SQLite file, relative to `config.yaml` |
 | `flush_s` | 300 | how often to write to the SD card |
 | `price_per_kwh`, `currency` | `null`, `""` | e.g. `0.30` and `EUR`: the cost is shown too |
-| `web_port` | 8080 | statistics page; 0 = off |
+| `web_port` | 8080 | old name of `web.port`, still read when there is no `web` section |
+
+### web
+
+The hub's web server: the page for phones, the statistics table and the ESP32 program files
+([operation.md](operation.md#phone)).
+
+| Key | Default | |
+|---|---|---|
+| `port` | 8080 | `http://<pi address>:<port>`; 0 = no web server |
+| `pin` | `null` | 4 to 12 digits **in quotes**, e.g. `"4711"`: the page asks for it once per phone (a cookie keeps it for a year; changing the PIN logs every phone out) and can then do everything the knob does. `null`: the page only shows the state. Five wrong PINs in a row block the login for a minute |
+
+Plain HTTP for the local network: anyone on your Wi-Fi can see the page, and with the PIN control the gates. Never
+forward the port from the internet.
 
 ### firmware
 
@@ -108,7 +121,7 @@ Updating the gate controller over Wi-Fi ([tutorial, section 17](tutorial.md#17-u
 | Key | Default | |
 |---|---|---|
 | `esp32_update` | `manual` | `manual`: offered on the ALARMS screen, hold the knob there to install · `auto`: installed by itself when the vacuum is off, the mode is AUTO and no machine runs (a failed attempt is retried after an hour) · `off`: never, no files served |
-| `port` | the stats `web_port` | web port for the program files when the statistics page is off |
+| `port` | `web.port` | web port for the program files when the web server is off |
 | `dir` | `../firmware/gate-controller` | where the program files are taken from |
 
 ### display and encoder

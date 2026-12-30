@@ -90,8 +90,9 @@ stay there without glue. Butt the ends together without overlapping.
 ### Open slide gate
 
 1. Cord rings into the grooves around the bore in the base and the roof (a drop of CA glue at the joint).
-2. Stack base (grooved face up) → the two frame rails → blade with its rack (the small tab on its plain edge goes into
-   the pocket of the straight rail: it stops the blade at both ends, so it cannot slide out) and the pinion → roof,
+2. Stack base (grooved face up) → the two frame rails → blade with its rack (the small tab on its plain edge faces up and goes into
+   the pocket in the upper half of the straight rail; the lower half of the rail guides the blade edge along its whole
+   length: it stops the blade at both ends, so it cannot slide out) and the pinion → roof,
    6 × M3×16. The screw through the straight rail right behind the tab is the closed-side end stop.
 3. Screw the round horn from the servo kit onto the end of the pinion shaft that sticks out of the roof (2–4 small
    self-tapping screws; no centre screw). On the bench: servo through the cap window, 4 ear screws.
@@ -105,9 +106,12 @@ stay there without glue. Butt the ends together without overlapping.
    end. Put a zip tie round each cable through the tunnel under the little bridge behind its notch, join the wires
    with the three WAGO 221-2411 (signal, +5 V, GND) and slide the lid in from the servo end until its hook snaps
    behind the end wall; it also closes both notches. To open, lift the tab at the end of the lid and slide it out.
-6. Leave free space on both blade sides of the gate: open, the blade sticks out about one pipe diameter on the
-   exit side (44 mm at 50 mm pipe, 68 mm at 75, 98 mm at 110); closed, the window end sticks out on the other side
-   (46 / 70 / 100 mm) and the other end of the blade stays inside the housing. Keep fingers away from it while the system is powered.
+6. Leave free space on both blade sides of the gate: open, the blade sticks out a bit more than one pipe diameter on
+   the exit side (58 mm at 50 mm pipe, 82 mm at 75, 112 mm at 110); closed, the window end sticks out on the other side
+   (66 / 90 / 120 mm). Both ends always stay outside the housing: closed, the exit end still shows 5 mm; open, the
+   window end still shows 13 mm. That is on purpose: the pinion pushes on one edge and tilts the blade slightly, and
+   an end that went inside the housing could catch the slot edge on the way back out (`BLADE_TAIL_OUT`,
+   `BLADE_TIP_EXTRA`). At 110 mm the blade is 254 mm long: it needs a 256 mm bed. Keep fingers away from the blade while the system is powered.
 7. Changing the blade without opening the housing: take the cap with the servo off (4 × M3×8; the pinion then turns
    freely), take out the end-stop screw behind the tab and slide the blade out through the tip end (the window end).
    New blade in the same way, end-stop screw back, then the servo as in step 4 and calibrate again.

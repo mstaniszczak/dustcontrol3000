@@ -94,7 +94,13 @@ stats:
   flush_s: 300             # how often to write to the SD card, in seconds
   price_per_kwh: null      # e.g. 0.30 -- the statistics then show the cost too
   currency: ""             # e.g. EUR, USD, GBP, PLN
-  web_port: 8080           # statistics page at http://<pi address>:8080 ; 0 = off
+
+# The hub's web server: the page for phones (the same as the screen and the knob), the statistics table at /stats
+# and the ESP32 program files for updates.  Local network only: never forward this port from the internet.
+web:
+  port: 8080               # http://<pi address>:8080 ; 0 = no web server
+  pin: null                # e.g. "4711" (4-12 digits, in quotes): the page asks for it once and can then control
+                           # everything; null = the page only shows the state
 
 # Updating the gate controller (ESP32) over Wi-Fi with the program in this repository (firmware/gate-controller).
 # Needs one USB flash of the current firmware first; after that "git pull" / install.sh --update is enough.
@@ -103,7 +109,7 @@ firmware:
   esp32_update: manual     # manual = offered on the ALARMS screen, hold the knob there to install
                            # auto   = installed by itself when the shop is idle (vacuum off, AUTO, no machine running)
                            # off    = never; the hub serves no files
-  # port: 8080             # only needed when web_port is 0
+  # port: 8080             # only needed when web.port is 0
 
 # Waveshare 2.4" LCD (ILI9341) and the rotary encoder -- BCM pin numbers, see docs/wiring.md.
 display:

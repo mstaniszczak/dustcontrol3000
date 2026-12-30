@@ -917,5 +917,122 @@ class TestEspUpdate(unittest.TestCase):
         self.assertEqual(config.parse(raw).firmware["esp32_update"], "off")
 
 
+class TestWebPage(unittest.TestCase):
+    """The page for phones: PIN, live state, commands -- through the real HTTP server."""
+
+    def setUp(self):
+        cfg = make_cfg()
+        cfg.web["pin"] = "4711"
+        self.tmp = tempfile.mkdtemp()
+        cfg.stats["db_path"] = os.path.join(self.tmp, "stats.db")
+        self.w = World(cfg=cfg)
+        self.server = web.start(None, cfg, 0, None, self.w.app)
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.cookie = None
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def req(self, path, body=None):
+        import urllib.error, urllib.request
+        data = None if body is None else json.dumps(body).encode()
+        r = urllib.request.Request(self.base + path, data=data, headers={"Content-Type": "application/json"})
+        if self.cookie:
+            r.add_header("Cookie", self.cookie)
+        try:
+            with urllib.request.urlopen(r, timeout=5) as resp:
+                ck = resp.headers.get("Set-Cookie")
+                if ck:
+                    self.cookie = ck.split(";")[0]
+                return resp.status, json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read() or b"{}")
+
+    def send(self, cmd):
+        code, _ = self.req("/api/cmd", cmd)
+        self.w.run(0.5)
+        return code
+
+    def test_config_pin(self):
+        raw = copy.deepcopy(RAW)
+        self.assertIsNone(config.parse(raw).web["pin"])
+        self.assertEqual(config.parse(raw).web["port"], 8080)
+        raw["web"] = {"pin": 4711, "port": 8090}
+        self.assertEqual(config.parse(raw).web, {"pin": "4711", "port": 8090})
+        for bad in ("12", "abcd", "1234567890123"):
+            raw["web"] = {"pin": bad}
+            with self.assertRaises(config.ConfigError):
+                config.parse(raw)
+
+    def test_pin_needed_and_cookie_survives_a_restart(self):
+        self.assertEqual(self.req("/api/session")[1], {"pin": True, "authed": False, "control": False})
+        self.assertEqual(self.req("/api/state")[0], 403)
+        self.assertEqual(self.send({"mode": "MANUAL"}), 403)
+        self.assertEqual(self.req("/api/login", {"pin": "1234"})[0], 403)
+        self.assertEqual(self.req("/api/login", {"pin": "4711"})[0], 200)
+        self.assertTrue(self.req("/api/session")[1]["authed"])
+        self.assertEqual(self.req("/api/state")[1]["mode"], "AUTO")
+        other = web.Auth("4711", os.path.join(self.tmp, "web_secret"))       # same secret file after a restart
+        self.assertTrue(other.ok(self.cookie))
+        self.assertFalse(web.Auth("4712", os.path.join(self.tmp, "web_secret")).ok(self.cookie))   # PIN changed
+
+    def test_wrong_pins_lock_the_login(self):
+        for _ in range(web.LOGIN_TRIES):
+            self.req("/api/login", {"pin": "0000"})
+        code, data = self.req("/api/login", {"pin": "4711"})
+        self.assertEqual(code, 403)
+        self.assertIn("wait", data["error"])
+
+    def test_commands_go_through_the_main_loop(self):
+        self.req("/api/login", {"pin": "4711"})
+        self.assertEqual(self.send({"mode": "MANUAL"}), 200)
+        self.assertEqual(self.w.ctl.mode, "MANUAL")
+        self.send({"toggle": "sander"})
+        self.w.run(3.0)
+        self.assertIn("sander", self.w.open_gates())
+        self.assertEqual(self.req("/api/cmd", {"rm": "-rf"})[0], 400)
+        rev = self.w.app.web_rev
+        self.send({"cleaning": "toggle"})
+        self.assertGreater(self.w.app.web_rev, rev)
+        self.assertTrue(self.req("/api/state")[1]["vacuum"])
+
+    def test_calibration_only_in_manual_and_save_after_a_move(self):
+        self.req("/api/login", {"pin": "4711"})
+        self.send({"cal": {"gate": "sander", "us": 1500}})
+        self.assertNotIn(b"1500", [p for t, p in self.w.bus.log if t == "dust/cal/sander"])
+        self.assertIn("MANUAL", self.w.ctl.notice)
+        self.send({"mode": "MANUAL"})
+        self.send({"cal": {"gate": "sander", "save": "open"}})
+        self.assertEqual(self.w.ctl.notice, "MOVE THE SERVO FIRST")
+        self.send({"cal": {"gate": "sander", "us": 9999}})
+        self.assertIn((b"2500"), [p for t, p in self.w.bus.log if t == "dust/cal/sander"])     # clamped
+        self.send({"cal": {"gate": "sander", "us": 1640}})
+        self.send({"cal": {"gate": "sander", "save": "open"}})
+        self.w.run(1.0)
+        self.assertEqual(self.w.esp.bank.cal["sander"]["open"], 1640)
+        self.send({"cal": {"gate": "nope", "us": 1500}})
+        self.assertFalse([t for t, p in self.w.bus.log if t.startswith("dust/cal/nope")])
+
+    def test_view_only_without_a_pin(self):
+        cfg = make_cfg()
+        w = World(cfg=cfg)
+        server = web.start(None, cfg, 0, None, w.app)
+        try:
+            self.base, self.cookie = "http://127.0.0.1:%d" % server.server_address[1], None
+            self.assertEqual(self.req("/api/session")[1]["control"], False)
+            self.assertEqual(self.req("/api/state")[1]["mode"], "AUTO")
+            self.assertEqual(self.req("/api/login", {"pin": ""})[0], 403)
+            self.assertEqual(self.req("/api/cmd", {"mode": "MANUAL"})[0], 403)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_page_is_served(self):
+        import urllib.request
+        page = urllib.request.urlopen(self.base + "/", timeout=5).read()
+        self.assertIn(b"DUST CONTROL 3000", page)
+
+
 if __name__ == "__main__":
     unittest.main()

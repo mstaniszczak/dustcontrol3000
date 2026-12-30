@@ -1,0 +1,13 @@
+Reference,Qty,Value,Part,TME symbol,TME net price PLN (30.12.2026),Notes
+J4-J18,15,servo output,Degson DG250-3.5-03P push-in terminal 3 pole 3.5 mm,DG250-3.5-03P-11,1.354 (3+),"1 signal, 2 +5 V, 3 GND; wires 0.2-1.5 mm2"
+J1 J19,2,SERVO 5V IN / ESP 5V IN,Degson DG301-5.0-02P screw terminal 2 pole 5.0 mm,DG301-5.0-2P12,0.731,J19 only for a separate ESP32 supply
+F1,1,MF-R400,Bourns MF-R400 resettable fuse 4 A hold,MF-R400,1.945,
+D1,1,1N5822,Schottky 3 A 40 V DO-201 (mounted standing),1N5822-DIO,1.675,reverse polarity: shorts and trips F1
+D2,1,1N5819,Schottky 1 A 40 V DO-41,1N5819-TSC,1.207,ESP32 supply from J19 or JP2 -> VIN
+C1,1,1000uF 10V,electrolytic 10 x 12.5 mm raster 5 mm,ECA1AM102,2.092,
+C2 C3,2,100nF,ceramic 50 V X7R raster 2.5 mm,K104K10X7RF5UL2,1.050,
+R1-R15,15,330R,metal film 0204 (axial 1.6 x 3.6 mm),MBA02040C3300FCT00,0.398 (10+),servo signal series resistors (220-470R all fine)
+R16 R17,2,10k,metal film 0204,MF0204FTE52-10K,0.205,servo supply divider -> GPIO34
+J2 J3,2,ESP32 socket,female header 1x20 2.54 mm cut to 15 pins,ZL262-20SG,1.761 (2+),J3: solder into the row (0.9 in or 1.0 in) that fits your DevKit
+JP1 JP2,2,GND LINK / ESP<-SERVO,pin header 1x02 2.54 mm,ZL201-02G,0.120 (sold by 50),
+JP1 JP2,2,,jumper 2.54 mm closed top,JUMPER-B-Z,0.499 (sold by 20),JP1 closed (always); JP2 closed = ESP32 from the servo supply

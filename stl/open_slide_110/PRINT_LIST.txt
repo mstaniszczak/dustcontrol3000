@@ -4,7 +4,7 @@ Dust Control 3000 -- open slide gate, pipe 110 mm (one of each)
   open_slide_frame_straight.stl flat (rail on the plain side)
   open_slide_frame_pinion.stl flat (rail around the pinion)
   open_slide_roof.stl        inner (blade) face on the bed
-  open_slide_blade.stl       flat, one colour (or laser-cut from acrylic: open_slide_blade.dxf, see BLADE_THICK)
+  open_slide_blade.stl       flat, as exported (end-stop tab face on the bed; acrylic: see STOP_TAB_HALF)
   open_slide_pinion.stl      gear on the bed, shaft up (HORN: the kit horn screws onto the shaft end, 2-4 screws ~2 mm)
   open_slide_servo_cap.stl   top face on the bed
   open_slide_blade_black.stl two colours instead of open_slide_blade: load together with the next file as ONE object

@@ -190,19 +190,30 @@ BLADE_THICK = 4.0            # printed blade; for acrylic: the measured sheet th
 SLOT_Z_CLEARANCE = 0.5       # total; frame thickness = blade + this (0.15 mm free each side of the cords)
 PLATE_THICK = 5.0            # base and roof
 RIM_WIDTH = 5.5              # frame rails
+STRAIGHT_RAIL_SOLID = True   # the straight rail is solid out to the outer edge of its screw lugs: the end-stop pocket
+                             # leaves only ~2.4 mm of plain rail, which bends and lets the blade run askew and jam
+STRAIGHT_RAIL_RIB = 5.0      # ...and it stands this much higher than the frame beside the roof (a stiff beam; prints
+                             # flat without supports).  0: frame height only
 SEAL_RING_WALL = 1.5         # bore edge -> inner edge of the cord groove
 SEAL_OVERLAP = 6.0           # blade beyond the bore edge when closed (covers the cord ring with margin)
 OPEN_CLEARANCE = 1.0         # blade tip behind the bore edge when open
 BLADE_SIDE_CLEARANCE = 0.25  # per side, blade edge / tooth tips vs frame rails
 BLADE_TIP_CHAMFER = 0.6      # leading edge, both faces: rides over the cords instead of catching them
-BLADE_TAIL_OUT = None        # None: shortest blade, its end stays inside the housing when CLOSED (less sticks out
-                             # when open) | a number: the blade end shows this much outside the housing when CLOSED
+BLADE_TAIL_OUT = 5.0         # the blade end shows this much outside the housing when CLOSED, so it never has to
+                             # find its way back into the exit slot: the pinion pushes on one edge and tilts the
+                             # blade a little, and an end that has gone inside catches the slot edge on the way out
+                             # (more than the servo can push).  Keep it > STOP_CLEAR.  None: shortest blade, the end
+                             # goes inside the housing when closed (not recommended)
 RACK_SIDE_EXTRA = 3.5        # the blade is this much wider on the rack edge: stiffer strip beside the window
 END_POCKET = 2.0             # free slot past the blade tip
 STOP_TAB_L = 6.0             # end stop: a tab on the plain edge of the blade runs in a pocket in the straight rail;
 STOP_TAB_H = 3.0             # the pocket ends stop the blade STOP_CLEAR past closed and past open, so it cannot
 STOP_TAB_FROM_TIP = 4.0      # slide out of either end (servo off, pinion slipped, bad calibration).  Normal moves
 STOP_CLEAR = 1.5             # never touch them
+STOP_TAB_HALF = True         # the tab is only on the upper half of the blade (printed upside down, so on the bed) and
+                             # its pocket only in the upper half of the rail: the lower half still guides the plain edge
+                             # along its whole length.  With a full-height pocket the blade could swing ~3.5 mm
+                             # sideways and jam.  False for a blade laser-cut from acrylic (one thickness only)
 MARKS = True                 # two-colour blade: white marks that show only at the fully open / closed position
 MARK_W = 3.0                 # mark width along the blade
 MARK_GAP = 0.5               # housing edge -> mark, in the end position
@@ -210,9 +221,12 @@ MARK_DEPTH = 0.6             # inlay depth on each face (3 layers of 0.2)
 STOP = 'SCREW'               # 'SCREW': the closed-side stop is a removable housing screw (blade change without
                              # opening the housing) | 'TAB': both ends of the pocket are part of the rail
 BLADE_WINDOW = 'AUTO'        # window blade, tight when open as well (see above) | False: plain blade | 'AUTO': the
-                             # window blade if it fits BED_SIZE (at 110 mm it is 234 mm long), else a plain blade with
+                             # window blade if it fits BED_SIZE (at 110 mm it is 254 mm long), else a plain blade with
                              # the pinion past the bore (set True if you cut the blade from acrylic, open_slide_blade.dxf)
 WINDOW_CLEAR = 0.3           # window radius beyond the bore
+BLADE_TIP_EXTRA = 20.0       # window blade: this much longer at the window end, so that end still shows out of the
+                             # tip end when OPEN and, like the exit end (BLADE_TAIL_OUT), never has to find its way
+                             # back into the slot.  0: the window end goes into the housing when open
 TIP_END = 'OPEN'             # 'OPEN': the slot is open past the tip too, the frame is two rails (chips go out) |
                              # 'VENTS': closed end with small vents (less leak while open, dust only)
 if BLADE_WINDOW:
@@ -486,9 +500,10 @@ def open_slide_gate():
     gear_y = rack_pitch_y - rp
     pocket_r = ro + PINION_POCKET_CLEARANCE
     tab_x0 = bx0 + STOP_TAB_FROM_TIP                    # end-stop tab on the blade, pocket in the straight rail
+    tab_h = BLADE_THICK / 2 - 0.2 if STOP_TAB_HALF else None  # tab height (upper half of the blade only)
     stop_end = tab_x0 + STOP_TAB_L + travel + STOP_CLEAR
     win_r = bore + WINDOW_CLEAR                         # window, centred at x = -travel when CLOSED
-    bxa_w = -travel - win_r - SEAL_OVERLAP              # blade end on the tip side, window blade
+    bxa_w = -travel - win_r - SEAL_OVERLAP - BLADE_TIP_EXTRA   # blade end on the tip side, window blade
 
     root_half = (math.pi * MODULE / 2 - RACK_BACKLASH) / 2 + 1.25 * MODULE * math.tan(math.radians(PRESSURE_ANGLE_DEG))
     cx0 = bx0 - END_POCKET
@@ -565,6 +580,17 @@ def open_slide_gate():
         frame = frame.union(cz(EAR_R, 2 * gap, ex, ey, -gap))
         roof = roof.union(cz(EAR_R, PLATE_THICK, ex, ey, gap))
     frame = frame.cut(_prism(cav, -gap - 0.1, 2 * gap + 0.2))   # the stop screw lug must not reach into the slot
+    rail_band = None
+    if STRAIGHT_RAIL_SOLID:       # fill the straight rail out to the outer edge of its lugs, end to end
+        yb_out = cy1 + eo + EAR_R
+        xa, xb = cx0 - RIM_WIDTH, x_end
+        frame = frame.union(bx(xa, xb, cy1 + RIM_WIDTH - 0.5, yb_out, -gap, gap))
+        if STRAIGHT_RAIL_RIB > 0:  # beside the roof: keep clear of the roof plate and of its screw lugs
+            rib = bx(xa, xb, cy1 + RIM_WIDTH + 0.4, yb_out, gap - 0.01, gap + STRAIGHT_RAIL_RIB)
+            for ex, ey in screws_xy:
+                rib = rib.cut(cz(EAR_R + 0.4, STRAIGHT_RAIL_RIB + 0.2, ex, ey, gap - 0.1))
+            frame = frame.union(rib)
+        rail_band = (xa, xb, yb_out)
 
     # ---- pipe sockets
     base = base.union(cz(nozzle_r, SOCKET_DEPTH, z=z_b0 - SOCKET_DEPTH))
@@ -659,7 +685,8 @@ def open_slide_gate():
     # end-stop pocket for the blade tab, in the straight rail
     pocket_x0 = cx0 - RIM_WIDTH - 1.0 if stop_screw else tab_x0 - STOP_CLEAR   # SCREW: open to the tip end
     frame = frame.cut(bx(pocket_x0, tab_x0 + STOP_TAB_L + travel + STOP_CLEAR,
-                         cy1 - 0.1, by + STOP_TAB_H + 0.4, -gap - 0.1, gap + 0.1))
+                         cy1 - 0.1, by + STOP_TAB_H + 0.4,
+                         (BLADE_THICK / 2 - tab_h - 0.3) if STOP_TAB_HALF else -gap - 0.1, gap + 0.1))
     assert by + STOP_TAB_H + 0.4 <= cy1 + RIM_WIDTH - 2.0, 'stop pocket leaves less than 2 mm of rail'
     assert tab_x0 + STOP_TAB_L + travel + STOP_CLEAR <= x_end - 3.0, 'stop pocket runs out of the rail'
     if tip_open:                                         # no end wall: the slot runs out past the tip as well
@@ -687,7 +714,7 @@ def open_slide_gate():
                     and bxa + BLADE_CORNER_R + root_half <= x <= bx1 - BLADE_CORNER_R - root_half]
     assert min(rack_centers) < gear_x - travel and max(rack_centers) > gear_x, 'rack too short'
 
-    def blade_shape(z0, h, chamfer=0.0):
+    def blade_shape(z0, h, chamfer=0.0, tab_h=None):
         b = (cq.Workplane('XY').sketch().push([((bxa + bx1) / 2, (by - by_r) / 2)]).rect(bx1 - bxa, by + by_r)
              .reset().vertices().fillet(BLADE_CORNER_R).finalize().extrude(h).translate((0, 0, z0)))
         if chamfer and not window:
@@ -707,9 +734,9 @@ def open_slide_gate():
         b = b.union(cq.Workplane('XY').polyline([(t0, by - 0.5), (t0 + STOP_TAB_L, by - 0.5),
                                                   (t0 + STOP_TAB_L - 0.3, by + STOP_TAB_H),
                                                   (t0 + 0.3, by + STOP_TAB_H)]).close()
-                    .extrude(h).translate((0, 0, z0)))
+                    .extrude(tab_h or h).translate((0, 0, z0 + h - (tab_h or h))))
         return b
-    blade = blade_shape(-BLADE_THICK / 2, BLADE_THICK, BLADE_TIP_CHAMFER)
+    blade = blade_shape(-BLADE_THICK / 2, BLADE_THICK, BLADE_TIP_CHAMFER, tab_h)
     blade_tall = blade_shape(-5.0, 10.0)                 # the blade outline, for the seal check
 
     # ---- position marks (two-colour blade): one shows just outside the housing only when CLOSED (tip side), the
@@ -852,10 +879,10 @@ def is_reference(key):
     return key in ('servo', 'horn') or key.startswith('gasket') or key.startswith('pipe')
 
 PRINT_BED = {                # which face of the part (as modelled) lies on the bed
-    'open_slide_base': '>Z', 'open_slide_frame': '<Z', 'open_slide_roof': '<Z', 'open_slide_blade': '<Z',
+    'open_slide_base': '>Z', 'open_slide_frame': '<Z', 'open_slide_roof': '<Z', 'open_slide_blade': '>Z',
     'open_slide_frame_straight': '<Z', 'open_slide_frame_pinion': '<Z',
     'open_slide_pinion': '<Z', 'open_slide_servo_cap': '>Z', 'open_slide_horn_hub': '>Z',
-    'open_slide_spline_fit_test': '<Z', 'open_slide_blade_black': '<Z',
+    'open_slide_spline_fit_test': '<Z', 'open_slide_blade_black': '>Z',
 }
 PRINT_NOTES = {
     'open_slide_base': 'inner (blade) face on the bed',
@@ -863,7 +890,7 @@ PRINT_NOTES = {
     'open_slide_frame_straight': 'flat (rail on the plain side)',
     'open_slide_frame_pinion': 'flat (rail around the pinion)',
     'open_slide_roof': 'inner (blade) face on the bed',
-    'open_slide_blade': 'flat, one colour (or laser-cut from acrylic: open_slide_blade.dxf, see BLADE_THICK)',
+    'open_slide_blade': 'flat, as exported (end-stop tab face on the bed; acrylic: see STOP_TAB_HALF)',
     'open_slide_blade_black': 'two colours instead of open_slide_blade: load together with the next file as ONE object',
     'open_slide_blade_marks': '... white: marks that show only at fully open / fully closed',
     'open_slide_pinion': 'gear on the bed, shaft up (HORN: the kit horn screws onto the shaft end, 2-4 screws ~2 mm)',
@@ -1013,6 +1040,13 @@ def run_checks(tol=0.05, verbose=True):
         fr = (0.0 if over < 0 else 1.0) + over / M['travel']
         note(interference(M['pose'](fr)['blade'], stop) > tol,
              'end stop: the blade cannot run %.1f mm %s (it cannot fall out)' % (abs(over), what))
+    # the blade cannot swing sideways in the slot (pushed at its free end it went askew and jammed)
+    xm = (M['cx0'] + M['x_end']) / 2
+    for fr, where in ((0.0, 'closed'), (1.0, 'open')):
+        b = M['pose'](fr)['blade']
+        free = [a for a in (0.6, -0.6)
+                if interference(b.rotate((xm, 0, 0), (xm, 0, 1), a), stop) <= tol]
+        note(not free, 'blade guided (%s): it cannot swing 0.6 deg in the slot' % where)
     if M['stop_screw']:
         blen = M['blade_x1'] - M['blade_xa']
         sweep('blade change: stop screw out, cap off -> the blade slides out through the tip end',
@@ -1061,6 +1095,9 @@ def run_checks(tol=0.05, verbose=True):
                  for a, b in zip(pts, pts[1:] + pts[:1]))
     note(inside >= 5.0, 'pinion axis %.1f mm inside the ring of cap screws' % inside)
     note(bb_open.xmax - M['x_end'] > 20.0, 'open: blade sticks out %.0f mm' % (bb_open.xmax - M['x_end']))
+    if M['window'] and BLADE_TIP_EXTRA > 0:
+        tip_open_out = M['tip_out'] - bb_open.xmin
+        note(tip_open_out > 1.0, 'open: window end shows %.0f mm out of the tip end' % tip_open_out)
     mv = M['pose'](0.0)
     up = (0, 0, 1)
     sweep('frame onto base', {'frame': S['frame']}, {'base': S['base']}, up)
@@ -1125,8 +1162,9 @@ def report():
              else ('%.0f mm out when closed' % out_c), out_c + m['travel'], m['blade_x1'] - m['blade_xa']))
     if m['window']:
         print('            window blade: closed tight, open leaks at most %.1f %% of the bore area (play over both '
-              'cord rings, %.0f mm2) | blade out of the tip end when closed: %.0f mm'
-              % (100 * m['leak_open'], m['vent_area'], m['tip_out'] - m['blade_xa']))
+              'cord rings, %.0f mm2) | blade out of the tip end: %.0f mm closed, %.0f mm open'
+              % (100 * m['leak_open'], m['vent_area'], m['tip_out'] - m['blade_xa'],
+                 m['tip_out'] - m['blade_xa'] - m['travel']))
     else:
         print('            leak while open: %.1f %% of the bore area (tip end %.0f mm2 + slot around the blade %.0f mm2)'
               % (100 * m['leak_open'], m['vent_area'], m['exit_area']))
@@ -1172,8 +1210,10 @@ def export_all():
     lines = ['Dust Control 3000 -- open slide gate, pipe %g mm (one of each)' % PIPE_OD, '']
     for name, part in parts.items():
         exporters.export(part, str(OUT / (name + '.step')))
-        if EXPORT_STL:
-            exporters.export(part, str(OUT / (name + '.stl')), tolerance=0.08, angularTolerance=0.16)
+        if EXPORT_STL:            # the blade STLs are turned over: the tab face goes on the bed
+            flip = name.startswith('open_slide_blade') and STOP_TAB_HALF
+            exporters.export(part.rotate((0, 0, 0), (1, 0, 0), 180) if flip else part, str(OUT / (name + '.stl')),
+                             tolerance=0.08, angularTolerance=0.16)
         lines.append('  %-26s %s' % (name + '.stl', PRINT_NOTES.get(name, '')))
     # 2D outline of the blade for a laser cutter
     exporters.export(parts['open_slide_blade'].section(), str(OUT / 'open_slide_blade.dxf'))

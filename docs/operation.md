@@ -93,13 +93,32 @@ range (today, 7 days, 30 days, 6 months, year, all time). With `price_per_kwh` s
 
 ![statistics](img/screen_statistics.png)
 
-The same data, with any two dates and a chart per day, is at `http://<pi address>:8080`:
+The same data, with any two dates and a chart per day, is at `http://<pi address>:8080/stats`:
 
 ![statistics page](img/web_statistics.png)
 
 Energy comes from the meter inside each Shelly plug, so it includes standby power and time when the hub was off.
 Run time and the number of starts come from the hub's thresholds. From a terminal:
 `python3 tools/stats_report.py --days 30`.
+
+## Phone
+
+Everything the screen and the knob do also works from a phone (or any browser) on the same network:
+`http://<pi address>:8080`. On the phone, "Add to Home screen" makes it look like an app.
+
+![the page for phones](img/web_phone.png)
+
+- **Gates**: AUTO / MANUAL, the vacuum with a Clean / Stop button, every gate with its state and the machine's power.
+  In AUTO, tap a bench to start or stop its extraction (machine gates follow their machines); in MANUAL, tap any
+  gate to open or close it, or the slider icon next to it to calibrate.
+- **Calibrate**: − / + by 10, 2 or 50 µs, Save as OPEN / CLOSED (only after a move, as on the screen), Test open /
+  closed. MANUAL mode only.
+- **Alarms**: the full list, and the ESP32 update with an Install over Wi-Fi button.
+- **Statistics**: the same ranges as on the screen, with a chart per day.
+
+The page updates by itself. Set `web.pin` in `config.yaml` to control from it; without a PIN it only shows the
+state ([configuration](configuration.md#web)). Screen and phone always show the same thing: a tap on the phone
+goes through the same code as the knob.
 
 ## Screen sleep
 

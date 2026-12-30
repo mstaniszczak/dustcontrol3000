@@ -33,7 +33,7 @@ this repository, parametric and tested, so you can adapt it to your own shop.
 - **Safe by design:** gates always open before others close, servos move one at a time, "all closed" never
   happens, the vacuum waits for the gates to confirm their position.
 - **Wall panel** with a 2.4" screen and one knob: status, live power, manual mode, alarms, servo calibration and
-  energy statistics. Statistics in the browser too.
+  energy statistics. The same on your phone: a web page on the local network, with a PIN.
 - **Easy setup:** one-line installer for the Raspberry Pi, a flashing script for the ESP32 that asks for your
   Wi-Fi, and all shop settings — machines, gates, pins — in one YAML file.
 - **USB once:** after the first flash the gate controller is updated over Wi-Fi from the hub (hold the knob on the
@@ -54,7 +54,7 @@ this repository, parametric and tested, so you can adapt it to your own shop.
 | Part | Hardware | Code |
 |---|---|---|
 | Hub | Raspberry Pi Zero W / Zero 2 W, Waveshare 2.4" LCD, rotary encoder | [`hub/`](hub) (Python) |
-| Gate controller | ESP32 DevKit on a perfboard, 5 V supply | [`firmware/gate-controller/`](firmware/gate-controller) (MicroPython) |
+| Gate controller | ESP32 DevKit on a perfboard or on the [HAT](pcb/gate-controller-hat) (15 outputs, push-in terminals), 5 V supply | [`firmware/gate-controller/`](firmware/gate-controller) (MicroPython) |
 | Gates | MG90S or DS3218MG servos, printed parts, TPU cord gaskets | [`cad/`](cad), [`stl/`](stl) |
 | Machine detection | Shelly Plug PM Gen3, one per machine | — |
 | Bench remote (optional) | ESP32-C3 SuperMini, microswitch, 3 × AAA | [`firmware/remote/`](firmware/remote) |
@@ -102,6 +102,7 @@ firmware/
   tests/                firmware tests on fake MicroPython
 cad/                    CadQuery generators with self-tests; build_all.py rebuilds every STL
 stl/                    ready-to-print parts (50 mm gates, 110 mm slide gate, enclosures, test pieces)
+pcb/gate-controller-hat/  KiCad project of the ESP32 HAT: schematic, PCB, Gerbers, BOM
 docs/                   documentation and pictures
 ```
 
@@ -109,8 +110,8 @@ docs/                   documentation and pictures
 
 ```bash
 pip install -r hub/requirements.txt
-cd hub && python -m unittest discover -s tests            # hub: 48 tests on a fake MQTT bus
-python -m unittest discover -s firmware/tests             # firmware: 12 tests
+cd hub && python -m unittest discover -s tests            # hub: 64 tests on a fake MQTT bus
+python -m unittest discover -s firmware/tests             # firmware: 22 tests
 python hub/tools/render_screens.py                        # screen pictures from the real UI code
 cad\setup_venv.bat   or   bash cad/setup_venv.sh                # .venv with CadQuery for cad/
 .venv/bin/python cad/build_all.py                         # Windows: .venv\Scripts\python

@@ -25,6 +25,8 @@ T_OTA_STATUS = "dust/esp32/ota/status"   # {"text": ".."} progress / result repo
 T_ESP_LOG = "dust/esp32/log"         # {"n": .., "up": .., "text": ".."} console lines of the ESP32 -> the hub's log
 OTA_BUSY_S = 180                     # an update counts as running this long after the request (or until it reports)
 OTA_AUTO_RETRY_S = 3600              # automatic mode: after a failure, try the same version again only after this
+WEB_CAL_S = 600                      # after a calibration command from the web page: no automatic ESP32 update for this long
+CAL_MIN_US, CAL_MAX_US = 500, 2500
 
 
 class App:
@@ -55,6 +57,12 @@ class App:
         self.sleep_s = float((cfg.display or {}).get("sleep_s", 30) or 0)     # 0 = never sleep
         self._last_activity = clock()
         self.screen_on = True
+        # The web page: the main loop writes the state here, the web server's threads only read it.
+        self.web_state = None             # dict, replaced (never changed in place) when anything changes
+        self.web_rev = 0                  # +1 on every change; the page's live stream waits for it
+        self._web_key = None
+        self._web_moved = set()           # gates moved by a calibration command since their last test / save
+        self._web_cal_until = -1e9
 
     # ------------------------------------------------------------ bus
     def publish(self, topic, payload, retain=False):
@@ -129,6 +137,12 @@ class App:
             return
         if not isinstance(cmd, dict):
             return
+        self._apply_cmd(cmd, now)
+
+    def _apply_cmd(self, cmd, now):
+        """A command from MQTT (dust/system/cmd) or from the web page -- the same actions as the knob."""
+        if isinstance(cmd.get("cal"), dict):
+            self._cal_cmd(cmd["cal"], now)
         if "mode" in cmd:
             self.ctl.set_mode(str(cmd["mode"]).upper(), now)
         if "toggle" in cmd:
@@ -139,6 +153,41 @@ class App:
             self.ctl.toggle_cleaning(now)
         if cmd.get("esp_update"):
             self.start_esp_update(now, manual=True)
+
+    def _cal_cmd(self, c, now):
+        """Calibration from the web page: {"gate": g, "us": 1540} | {"gate": g, "save": "open"} |
+        {"gate": g, "test": "closed"}.  Only in MANUAL mode, as on the screen."""
+        gate = str(c.get("gate"))
+        if gate not in self.cfg.gate_names:
+            return
+        if self.ctl.mode != "MANUAL":
+            self.ctl._say("CALIBRATE IN MANUAL MODE", now, 5)
+            return
+        self._web_cal_until = now + WEB_CAL_S
+        topic = "dust/cal/%s" % gate
+        if "us" in c:
+            try:
+                us = max(CAL_MIN_US, min(CAL_MAX_US, int(c["us"])))
+            except (TypeError, ValueError):
+                return
+            self.publish(topic, str(us))
+            self._web_moved.add(gate)
+            log.info("web: calibration %s %d us", gate, us)
+        elif c.get("save") in ("open", "closed"):
+            if gate not in self._web_moved:   # the ESP32 stores ITS last pulse: without a move it could differ
+                self.ctl._say("MOVE THE SERVO FIRST", now, 5)
+                return
+            self.publish(topic + "/save", c["save"])
+            self.ctl._say("SAVED AS %s" % c["save"].upper(), now, 5)
+            log.info("web: calibration %s saved as %s", gate, c["save"])
+        elif c.get("test") in ("open", "closed"):
+            self.publish(topic + "/test", c["test"])
+            self._web_moved.discard(gate)
+            log.info("web: calibration %s test %s", gate, c["test"])
+
+    def web_command(self, cmd):
+        """Called from a web server thread -- only queues the command for the main loop."""
+        self.events.put(("web", cmd))
 
     # ------------------------------------------------------------ ESP32 program updates over Wi-Fi
     def _on_esp_info(self, text, now):
@@ -226,7 +275,7 @@ class App:
             return
         if self.ctl.vacuum or self.ctl.mode != "AUTO" or any(m.running for m in self.ctl.machines.values()):
             return                        # only while the shop is idle
-        if self.screen is not None and self.screen.page == "cal":
+        if self.screen is not None and self.screen.page == "cal" or now < self._web_cal_until:
             return
         failed = self._ota_failed.get(self.firmware.version())
         if failed is not None and now - failed < OTA_AUTO_RETRY_S:
@@ -275,6 +324,9 @@ class App:
                 break
             if ev[0] == "mqtt":
                 self._handle_mqtt(ev[1], ev[2], now)
+            elif ev[0] == "web":
+                log.info("web: %s", json.dumps(ev[1], sort_keys=True)[:120])
+                self._apply_cmd(ev[1], now)
             else:
                 self._handle_ui(ev, now)
 
@@ -312,6 +364,7 @@ class App:
             if snap["alarms"]:
                 log.info("alarms: %s", "; ".join(snap["alarms"]))
 
+        self._update_web_state(snap)
         self._update_backlight(now)
         if self.display is not None and self.screen is not None:
             if self.screen.page == "stats" and self.stats is not None:
@@ -336,6 +389,16 @@ class App:
                 if key != self._last_frame:
                     self._last_frame = key
                     self.display.show(self.screen.render(snap, self.mqtt_ok))
+
+    def _update_web_state(self, snap):
+        ws = dict(snap, mqtt_ok=self.mqtt_ok, esp_fw=self.esp_fw,
+                  hub_fw=self.firmware.version() if self.firmware is not None else None,
+                  stats=self.stats is not None)
+        key = json.dumps(ws, sort_keys=True, default=str)
+        if key != self._web_key:
+            self._web_key = key
+            self.web_state = ws
+            self.web_rev += 1
 
     def _update_backlight(self, now):
         """The screen is lit while the vacuum runs, or for sleep_s after the last encoder / button action."""

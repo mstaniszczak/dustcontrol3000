@@ -12,7 +12,7 @@ flowchart LR
         B[(Mosquitto<br/>MQTT broker)]
         S[dustcontrol service]
         D[2.4&quot; screen + knob]
-        W[Statistics page :8080]
+        W[Web page :8080<br/>phone + statistics]
     end
     C[Gate controller<br/>ESP32] -->|servo cables| G[Gates]
     P1 & P2 -- power over Wi-Fi --> B
@@ -29,6 +29,14 @@ flowchart LR
 **Hub (Raspberry Pi, `hub/`).** Runs the MQTT broker, asks every plug for its power, decides which gates must
 be open and whether the vacuum should run, draws the screen, reads the knob and keeps the statistics. The logic
 (`dustcontrol/controller.py`) has no MQTT, GPIO or clock in it, so the whole system can be tested on a PC.
+
+**Web page (`dustcontrol/web.py`, `dustcontrol/webapp/index.html`).** One small HTTP server from the Python
+standard library, no framework. The page for phones is a single HTML file; it reads `GET /api/state`, then follows a
+Server-Sent Events stream (`/api/events`) that sends the state whenever it changes, and sends commands to
+`POST /api/cmd` (`{"mode": "MANUAL"}`, `{"toggle": gate}`, `{"station": bench}`, `{"cleaning": "toggle"}`,
+`{"esp_update": true}`, `{"cal": {"gate": g, "us": 1540}}` ...). The server threads only queue commands; the main
+loop runs them with the same code as the knob and the `dust/system/cmd` topic. The PIN cookie is an HMAC of the PIN
+with a random secret kept in `data/web_secret`.
 
 **Gate controller (ESP32, `firmware/gate-controller/`).** Moves the servos and reports where the gates are. It
 enforces the safety rules on its own, whatever the network does:

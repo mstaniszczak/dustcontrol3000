@@ -27,35 +27,35 @@ def main(argv=None):
     bus = PahoBus(cfg.mqtt)
     stats = None
     screen = Screen()
-    stats_port = 0
     if cfg.stats.get("enabled", True):
         from .stats import Stats
         stats = Stats(cfg.stats["db_path"], list(cfg.machines), flush_s=float(cfg.stats.get("flush_s", 300)))
-        stats_port = int(cfg.stats.get("web_port", 8080) or 0)
     else:
         screen.stats_enabled = False
+    web_port = cfg.web["port"]
     firmware, fw_port = None, 0
     if cfg.firmware["esp32_update"] != "off":   # the ESP32 program files, for updates over Wi-Fi
         from .firmware import Firmware
         firmware = Firmware(cfg.firmware.get("dir"))
-        fw_port = int(cfg.firmware.get("port") or stats_port or 8080)
+        fw_port = int(cfg.firmware.get("port") or web_port or 8080)
+    app = App(cfg, bus, display=display, screen=screen, stats=stats, firmware=firmware, fw_port=fw_port)
     from . import web
-    for port, page, files in ((stats_port, stats, firmware if fw_port == stats_port else None),
-                              (fw_port if fw_port != stats_port else 0, None, firmware)):
+    for port, page, files, phone in ((web_port, stats, firmware if fw_port == web_port else None, app),
+                                     (fw_port if fw_port != web_port else 0, None, firmware, None)):
         if not port:
             continue
         try:
-            web.start(page, cfg, port, files)
-            if page is not None:
-                logging.info("statistics page: http://<pi address>:%d", port)
+            web.start(page, cfg, port, files, phone)
+            if phone is not None:
+                logging.info("web page: http://<pi address>:%d (%s)", port,
+                             "PIN set: can control" if cfg.web["pin"] else "no web.pin: view only")
             if files is not None:
                 logging.info("ESP32 program files for updates: http://<pi address>:%d/fw/ (version %s)",
                              port, files.version())
         except OSError as exc:
             logging.warning("web server on port %d did not start: %s", port, exc)
             if files is not None:
-                firmware = None             # no server, no updates
-    app = App(cfg, bus, display=display, screen=screen, stats=stats, firmware=firmware, fw_port=fw_port)
+                app.firmware = firmware = None      # no server, no updates
     bus.attach(app)
     encoder = None
     if not args.sim and cfg.encoder.get("enabled", True):
