@@ -1,0 +1,15 @@
+Dust Control 3000 -- magnetic hose coupler and nozzles (hose 50 mm inside)
+
+  fit_test_hose_50.stl         print first: hose / cuff fit and one magnet pocket
+  coupler_hose_50.stl          1 per hose
+  nozzle_crevice_hose_50.stl   long and narrow (use a brim: tall part)
+  nozzle_bench_hose_50.stl     wide, for the bench top
+  centring_ring_hose_50.stl    1 per NOZZLE, glued in, cone end first
+  bench_dog_19.stl               1 per bench nozzle
+
+  All parts are in print orientation, no supports.
+
+  not printed: 6 magnets 8 x 3 mm per coupler and per nozzle; hose clamp;
+  bench dog: O-ring 14 x 2.5, 2 x M3x16, 2 x M3 heat-set insert
+
+  POLARITY: same pole to the face on the whole coupler, the OPPOSITE pole on every nozzle.

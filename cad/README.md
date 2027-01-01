@@ -13,6 +13,8 @@ self-test (collisions, wall thickness, screw access, assembly order, bed size) b
 | `controller_enclosure.py` | box for the ESP32 gate controller |
 | `remote_enclosure.py` | bench remote: 3 × AAA, ESP32-C3, microswitch |
 | `pipe_reducer.py` | straight and elbow reducers between two pipe sizes |
+| `magnetic_tools.py` | magnetic coupler for the end of a flexible hose, crevice nozzle, wide bench nozzle with a 19 mm bench dog (`--hose 40` for another hose, `--socket 49.5` for a smooth cuff) |
+| `cable_clips.py` | snap-in wall clips for 1–5 network cables, for double-sided tape (`--cable 6` for another diameter) |
 | `pipe_fit_test.py` | numbered rings for picking the pipe socket clearance |
 | `gasket_groove_test.py` | coupon for picking the TPU cord groove width |
 | `insert_fit_test.py` | coupon for picking the hole size of the M3 heat-set inserts |

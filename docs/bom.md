@@ -117,6 +117,15 @@ the controller use 3 × 0.5 mm² cable (it draws 2–3 A when stalled) and solde
 GND at the servo. Keep servo cables away from 230 V wiring. Twisted-pair network cable (Cat5/6) also works if you
 use a whole pair for +5 V and another for GND (two wires twisted together in each WAGO) and one wire for the signal.
 
+## Magnetic hose tools (optional)
+
+| Part | Qty | Notes |
+|---|---|---|
+| Neodymium disc magnets 8 × 3 mm | 6 per coupler + 6 per nozzle | 18 for the coupler and both nozzles (8 per face above 60 mm) |
+| Hose clamp | 1 | a bridge ("spiro") clamp for spiral hoses |
+| O-ring 14 × 2.5 mm | 1 | bench dog |
+| M3 heat-set inserts + M3×16 socket head screws | 2 + 2 | bench dog |
+
 ## Machines, vacuum and pipes
 
 | Part | Qty | Notes |

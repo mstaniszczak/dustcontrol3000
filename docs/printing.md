@@ -126,6 +126,25 @@ gates, stack two flat servo cables in one slot, or edit `SLOTS` in `cad/controll
 `stl/pipe_reducer/` — 50 → 40 mm reducers for a hose or a machine port: a straight cone, a one-piece elbow, and the
 same elbow split in two halves that print flat (screwed with M3, sealed with a bead of silicone).
 
+`stl/magnetic_tools/` — a magnetic coupler for the end of a flexible hose and two nozzles that snap onto it: a long
+crevice nozzle, and a wide one (150 × 20 mm mouth) that lies on the bench and is held by a 19 mm bench dog with an
+O-ring. The files are for a hose of **50 mm inside** diameter; `python cad/magnetic_tools.py --hose 40` makes the set
+for another hose, `--socket 49.5` for a smooth cuff of that outside diameter (parts of different sets do not fit
+each other). The folder has its own print list.
+
+1. Print `fit_test_hose_50` first: the hose must go over it, a magnet must drop into the pocket.
+2. Magnets (8 × 3 mm, 6 per face) go in from the **back** of the flange, down to the thin skin, with a drop of glue.
+   All magnets of the coupler show the same pole to the face, those of every nozzle the opposite one. Mark one side of
+   the whole magnet stack with a pen before taking it apart, and check the first pair by hand before gluing.
+3. Glue a centring ring into each nozzle, cone end first. The coupler gets no ring.
+4. Bench dog: two M3 inserts into the nozzle, two M3×16 from below, then the O-ring.
+
+`stl/cable_clips/` — wall clips for 1, 2, 3, 4 or 5 network cables of **7 mm** diameter, side by side; the cables are
+just pushed in from the front. The flat back takes 19–20 mm wide double-sided tape. Print them as they stand (profile
+on the bed): lying on their back the arms would break off along the layers. PETG is better than PLA here, the arms
+have to bend. `python cad/cable_clips.py --cable 6` makes them for another cable; if they hold too hard or too
+loosely, change `OPENING_RATIO`.
+
 ## Changing the parts
 
 Every generator is a plain [CadQuery](https://cadquery.readthedocs.io) script with its settings at the top and a

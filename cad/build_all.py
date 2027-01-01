@@ -23,6 +23,8 @@ JOBS = [
     ("controller enclosure", ["controller_enclosure.py"]),
     ("remote enclosure", ["remote_enclosure.py"]),
     ("pipe reducer", ["pipe_reducer.py"]),
+    ("magnetic hose tools", ["magnetic_tools.py"]),
+    ("cable clips", ["cable_clips.py"]),
     ("pipe fit test rings", ["pipe_fit_test.py"]),
     ("gasket groove test", ["gasket_groove_test.py"]),
     ("insert fit test", ["insert_fit_test.py"]),
