@@ -20,13 +20,30 @@ entries would face the middle of the board.
 ## Order
 
 1. [jlcpcb.com](https://jlcpcb.com) → upload `dustcontrol_hat_jlc_gerbers.zip`. 2 layers, 1.6 mm, default options, 5 pieces.
-2. Turn on **PCB Assembly**: Economic, top side, 2 pieces (the minimum), *Confirm Parts Placement*: yes.
-3. Upload `jlc_bom.csv` and `jlc_cpl.csv`.
-4. Parts list: every line must be found and in stock. The one to watch is the terminal (C475164): a board needs 15 and
-   only a few hundred were in stock when this was made.
-5. Placement preview: compare it with the picture below. **Red dot = pin 1 (cathode of the diodes, + of C1), red arrow
-   = side where the wire goes in.** Rotations of through-hole parts are the least certain; turn a part in the preview
-   if it differs, or describe it in the order remark.
+2. Turn on **PCB Assembly** and set:
+
+   | Option | Value |
+   |---|---|
+   | PCBA Type | Economic |
+   | Assembly Side | Top Side |
+   | PCBA Qty | 2 (the minimum) or 5 |
+   | Confirm Parts Placement | **Yes** |
+   | Other requirements | the text below |
+   | everything else | leave as it is |
+
+   ```text
+   J1, J19 and J4-J18 are wire terminals: the wire entry side must face the board edge. The bodies of J4-J18 stick out about 0.3 mm over the edge, this is intended. All parts are on the top side.
+   ```
+
+3. Go on to **Bill of Materials** and upload `jlc_bom.csv` (BOM) and `jlc_cpl.csv` (CPL) **from this folder**: the files
+   of the other board have the same names.
+4. Parts list: every line must be found and in stock. The one to watch is the terminal
+   (C475164): a board needs 15 (5 boards: 75) and only a few hundred were in stock when this was made.
+5. **Component Placements**: compare the preview with the picture below. **Red dot = pin 1 (cathode of the
+   diodes, + of C1), red arrow = side where the wire goes in.** Rotations of through-hole parts are the least certain:
+   if one differs, select it and turn it in the preview.
+6. The price is complete only on the last page, with parts, shipping and tax.
+7. A few hours after ordering, check the final placement in **Order History → DFM Analysis**, before production starts.
 
 ![assembly](assembly_top.png)
 
