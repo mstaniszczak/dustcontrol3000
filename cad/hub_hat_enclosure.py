@@ -180,8 +180,9 @@ KEY_HEAD_D = 9.0             # keyhole entry (wall screw head + play)
 KEY_SLOT_D = 4.8             # keyhole slot (screw shank + play)
 KEY_TRAVEL = 5.0             # the box drops this far onto the screws
 KEY_SPACING = 70.0           # between the two wall screws
-KEY_SHIFT = 8.0              # the pair sits this far right of the middle (clear of the USB plug)
-KEY_FROM_BOTTOM = 8.0        # keyhole entry centre above the inner bottom wall (the screws hang under the Pi)
+KEY_SHIFT = 0.0              # the pair sits this far right of the middle
+KEY_FROM_BOTTOM = 37.5       # keyhole entry centre above the inner bottom wall.  0 / 37.5 = the same places as in
+                             # hub_enclosure.py: both boxes hang on the same wall screws (the heads go under the Pi)
 KEY_HEAD_ROOM = 3.5          # screw head height inside the box (check only)
 
 HERE = Path(__file__).resolve().parent if '__file__' in globals() else Path.cwd()
@@ -255,7 +256,7 @@ POWER_Z = Z_HAT_TOP - HAT_TERM_H / 2      # cable height: the middle of the scre
 
 SCREWS_XY = [(sx * (W / 2 - POST / 2), sy * (H / 2 - POST / 2)) for sx in (-1, 1) for sy in (-1, 1)]
 CLAMPS = [(X0 + CLAMP_BOSS_X / 2, 1), (LCD_X1 + 1.5 + CLAMP_BOSS_X / 2, -1)]     # (boss centre x, nose direction)
-KEY_Y = Y0 + KEY_FROM_BOTTOM              # keyhole entry centre; the screws hang under the Pi / the HAT strip
+KEY_Y = Y0 + KEY_FROM_BOTTOM              # keyhole entry centre; the screw heads hang under the Pi
 KEYS_X = (KEY_SHIFT - KEY_SPACING / 2, KEY_SHIFT + KEY_SPACING / 2)
 
 assert ENC_X - ENC_MODULE_X / 2 >= CLAMPS[1][0] + CLAMP_BOSS_X / 2 + 0.3, 'encoder module hits the right clamp boss'
@@ -264,6 +265,7 @@ assert ENC_MODULE_Y <= H - 2 * POST - 0.5 or ENC_X + ENC_MODULE_X / 2 <= X1 - PO
 assert PI_X1 <= X1 - POST - 0.5 and USB_X + NOTCH_W / 2 <= X1 - POST - 0.5 and USB_X - NOTCH_W / 2 >= X0 + POST + 0.5
 assert PI_Y1 <= Y1 - 0.5, 'the Pi + HAT do not fit the cavity height'
 assert KEY_Y - KEY_HEAD_D / 2 >= Y0 + BACK_FIT + 1.0, 'keyhole runs off the back plate: raise KEY_FROM_BOTTOM'
+assert KEY_Y + KEY_TRAVEL + KEY_SLOT_D / 2 <= Y1 - BACK_FIT - 1.5, 'keyhole runs off the back plate: lower KEY_FROM_BOTTOM'
 assert all(abs(kx) + KEY_HEAD_D / 2 <= W / 2 - POST - 0.5 for kx in KEYS_X), 'keyholes hit the corner posts'
 assert KEY_HEAD_ROOM + 0.5 <= PI_STANDOFF_H, 'the wall screw heads hit the Pi: raise PI_STANDOFF_H'
 assert USB_Z - NOTCH_HALF_H >= Z_HAT_BOT + 2.5, 'USB plug hits the pins under the HAT'
