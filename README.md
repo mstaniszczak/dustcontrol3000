@@ -70,6 +70,9 @@ More in [docs/architecture.md](docs/architecture.md).
 Both boards are optional: everything can also be wired by hand. Each folder has the KiCad project, the schematic as
 PDF, Gerbers to upload to a board maker, and a parts list with order codes.
 
+Rather not solder? Both also come as a version that JLCPCB can deliver assembled, with the parts list and part
+positions ready to upload: [gate controller](pcb/gate-controller-hat-jlc), [hub](pcb/hub-hat-jlc).
+
 <table>
   <tr>
     <td width="50%" align="center"><a href="pcb/gate-controller-hat"><img src="pcb/gate-controller-hat/render_top.png" alt="gate controller HAT"></a></td>
@@ -155,6 +158,7 @@ cad/                    CadQuery generators with self-tests; build_all.py rebuil
 stl/                    ready-to-print parts (50 mm gates, 110 mm slide gate, enclosures, hose tools, test pieces)
 pcb/gate-controller-hat/  KiCad project of the ESP32 HAT: schematic, PCB, Gerbers, BOM
 pcb/hub-hat/            KiCad project of the Raspberry Pi Zero HAT: display, encoder, buttons, 5 V input
+pcb/*-jlc/              the same two boards prepared for assembly at JLCPCB
 docs/                   documentation and pictures
 ```
 

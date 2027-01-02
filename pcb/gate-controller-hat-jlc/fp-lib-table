@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "dustcontrol_hat")(type "KiCad")(uri "${KIPRJMOD}/dustcontrol_hat.pretty")(options "")(descr "Dust Control 3000 HAT footprints"))
+)
