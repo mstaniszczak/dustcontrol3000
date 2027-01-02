@@ -40,8 +40,8 @@ entries would face the middle of the board.
 4. Parts list: every line must be found and in stock. The one to watch is the terminal
    (C475164): a board needs 15 (5 boards: 75) and only a few hundred were in stock when this was made.
 5. **Component Placements**: compare the preview with the picture below. **Red dot = pin 1 (cathode of the
-   diodes, + of C1), red arrow = side where the wire goes in.** Rotations of through-hole parts are the least certain:
-   if one differs, select it and turn it in the preview.
+   diodes, + of C1), red arrow = side where the wire goes in.** The round wire holes of J4–J18 must be
+   on the side of the board edge, not towards the ESP32. If a part differs, select it and turn it in the preview.
 6. The price is complete only on the last page, with parts, shipping and tax.
 7. A few hours after ordering, check the final placement in **Order History → DFM Analysis**, before production starts.
 
