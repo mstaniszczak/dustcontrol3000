@@ -134,3 +134,12 @@ encoder:
   min_press_s: 0.025       # a shorter contact is noise, not a click
   lockout_s: 0.15          # ignore clicks this soon after the previous one (contact bounce)
   rotate_guard_s: 0.15     # ignore a click this close to a rotation (noise from turning)
+
+# Up / down / enter buttons (hub HAT, connector BUTTONS), besides the knob or instead of it.  BCM pin numbers.
+# Up / down move like turning the knob (holding repeats); enter works like pressing it (click, hold).
+buttons:
+  enabled: false
+  up: 16                   # header pin 36
+  down: 20                 # header pin 38
+  enter: 21                # header pin 40
+  repeat_s: 0.15           # holding up / down repeats this often

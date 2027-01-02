@@ -89,6 +89,10 @@ class Screen:
         else:                             # -1 header, 0..n-1 gates, n vacuum, n+1 footer (alarms)
             self.cursor = (self.cursor + 1 + delta) % (self.n + 3) - 1
 
+    def nav(self, delta):
+        """Up (-1) / down (+1) buttons: like turning the knob, except that UP raises the pulse when calibrating."""
+        self.move(-delta if self.page == "cal" and self.cal_adjust else delta)
+
     def render(self, snap, mqtt_ok=True):
         img = Image.new("RGB", (W, H), BG)
         d = ImageDraw.Draw(img)
@@ -384,6 +388,55 @@ def turned_during(press_t, release_t, rotations, guard_s):
     """Was the knob turned during the press, or just before / after it?  A real click does not coincide with
     turning; when the KEY wire picks up S1 / S2 (or the knob flexes while turning) a "click" comes with it."""
     return any(press_t - guard_s <= t <= release_t + guard_s for t in rotations)
+
+
+class Buttons:
+    """Up / down / enter buttons (hub HAT connector BUTTONS).  Events: ('nav', -1/+1), ('click',), ('hold',).
+    Holding up or down repeats; enter works like the knob's push button (click, hold = the same actions)."""
+
+    def __init__(self, cfg, enc_cfg, queue):
+        import logging
+        import time
+        from gpiozero import Button
+        self._log, self._now, self._queue = logging.getLogger("dust.ui"), time.monotonic, queue
+        rep = float(cfg.get("repeat_s", 0.15))
+        self._nav = []
+        for key, step in (("up", -1), ("down", 1)):
+            b = Button(int(cfg[key]), pull_up=True, bounce_time=0.02, hold_time=0.5, hold_repeat=True)
+            b.when_pressed = lambda s=step, b=b: self._step(s, b)
+            b.when_held = lambda s=step, b=b: self._repeat(s, b, rep)
+            self._nav.append(b)
+        self._enter = Button(int(cfg["enter"]), pull_up=True, bounce_time=0.01,
+                             hold_time=float(enc_cfg.get("hold_s", 1.5)))
+        self._filter = KeyFilter(float(enc_cfg.get("min_press_s", 0.025)), float(enc_cfg.get("lockout_s", 0.15)))
+        self._held = False
+        self._enter.when_pressed = lambda: self._filter.press(self._now())
+        self._enter.when_held = self._on_held
+        self._enter.when_released = self._on_released
+
+    def _step(self, step, button):
+        button.hold_time = 0.5                        # a new press: the first repeat comes after 0.5 s again
+        self._queue.put(("nav", step))
+
+    def _repeat(self, step, button, period):
+        button.hold_time = period                     # first repeat after 0.5 s, then every `period`
+        self._queue.put(("nav", step))
+
+    def _on_held(self):
+        self._held = True
+        self._log.info("enter: hold")
+        self._queue.put(("hold",))
+
+    def _on_released(self):
+        ok, dur, why = self._filter.release(self._now())
+        if self._held:
+            self._held = False
+            return
+        if ok:
+            self._log.info("enter: click (pressed %.0f ms)", dur * 1000)
+            self._queue.put(("click",))
+        else:
+            self._log.info("enter: ignored, %s (pressed %.0f ms)", why, dur * 1000)
 
 
 class Encoder:

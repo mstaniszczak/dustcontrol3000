@@ -62,6 +62,7 @@ class Config:
     stats: dict = field(default_factory=dict)
     stations: Dict[str, Station] = field(default_factory=dict)
     hub_button: dict = field(default_factory=dict)
+    buttons: dict = field(default_factory=dict)
     firmware: dict = field(default_factory=lambda: {"esp32_update": "manual"})
     web: dict = field(default_factory=lambda: {"port": 8080, "pin": None})
 
@@ -95,7 +96,8 @@ def parse(raw: dict) -> Config:
             require_gate_confirm=bool(sysc.get("require_gate_confirm", True)),
             machines=machines, gates=gates, vacuum=raw.get("vacuum", {"mode": "manual"}),
             display=raw.get("display", {}), encoder=raw.get("encoder", {}), stats=_stats(raw.get("stats")),
-            hub_button=dict(raw.get("hub_button") or {}), firmware=_firmware(raw.get("firmware")))
+            hub_button=dict(raw.get("hub_button") or {}), firmware=_firmware(raw.get("firmware")),
+            buttons=dict(raw.get("buttons") or {}))
         cfg.web = _web(raw.get("web"), cfg.stats)
         if raw.get("stations"):
             for name, s in raw["stations"].items():
@@ -145,6 +147,10 @@ def parse(raw: dict) -> Config:
     hb = cfg.hub_button
     if hb.get("enabled") and hb.get("station") not in cfg.stations:
         raise ConfigError("hub_button.station '%s' is not in the stations list" % hb.get("station"))
+    if cfg.buttons.get("enabled"):
+        bp = [cfg.buttons.get(k) for k in ("up", "down", "enter")]
+        if not all(isinstance(p, int) and not isinstance(p, bool) and 0 <= p <= 27 for p in bp) or len(set(bp)) != 3:
+            raise ConfigError("buttons: up, down and enter need three different BCM pin numbers (0-27)")
     if cfg.vacuum.get("mode", "manual") not in ("manual", "shelly_switch"):
         raise ConfigError("vacuum.mode must be manual or shelly_switch")
     if cfg.firmware["esp32_update"] not in ("manual", "auto", "off"):

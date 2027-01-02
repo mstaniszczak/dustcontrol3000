@@ -108,7 +108,7 @@ The hub's web server: the page for phones, the statistics table and the ESP32 pr
 
 | Key | Default | |
 |---|---|---|
-| `port` | 8080 | `http://<pi address>:<port>`; 0 = no web server |
+| `port` | 8080 | `http://<pi address>:<port>`; 0 = no web server. Port 80 (no number in the address) works too: the service installed by `install.sh` may open it. An install from before this was added needs it once: `sudo systemctl edit dust-control`, add `[Service]` and `AmbientCapabilities=CAP_NET_BIND_SERVICE`, save, `sudo systemctl restart dust-control` |
 | `pin` | `null` | 4 to 12 digits **in quotes**, e.g. `"4711"`: the page asks for it once per phone (a cookie keeps it for a year; changing the PIN logs every phone out) and can then do everything the knob does. `null`: the page only shows the state. Five wrong PINs in a row block the login for a minute |
 
 Plain HTTP for the local network: anyone on your Wi-Fi can see the page, and with the PIN control the gates. Never
@@ -136,6 +136,18 @@ BCM pin numbers of the screen and the knob (see [wiring.md](wiring.md)), plus:
 | `encoder.reverse` | `false` | if turning works the wrong way round |
 | `encoder.hold_s` | 1.5 | hold time for AUTO ↔ MANUAL and calibration |
 | `encoder.min_press_s`, `lockout_s`, `rotate_guard_s` | 0.025, 0.15, 0.15 | filters against contact bounce and noise on the button wire |
+
+### buttons
+
+Up / down / enter buttons, e.g. on the [hub HAT](../pcb/hub-hat)'s BUTTONS connector. They work next to the knob or
+instead of it: up / down move like turning it (holding repeats), enter works like pressing it (click; hold = AUTO ↔
+MANUAL, calibrate, ...). On the CALIBRATE screen, while moving the servo, up raises the pulse.
+
+| Key | Default | |
+|---|---|---|
+| `enabled` | `false` | |
+| `up`, `down`, `enter` | 16, 20, 21 | BCM pins (header pins 36, 38, 40); each button goes to GND |
+| `repeat_s` | 0.15 | holding up / down repeats this often, after 0.5 s |
 
 ## firmware/gate-controller/config.py
 

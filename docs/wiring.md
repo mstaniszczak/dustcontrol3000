@@ -16,6 +16,29 @@ Everything uses **2.4 GHz** Wi-Fi.
 
 ## Hub: Raspberry Pi + screen + encoder
 
+Two ways: the **hub HAT** ([`pcb/hub-hat`](../pcb/hub-hat)) plugs onto the Pi and has connectors for everything
+below, with filters on every input wire and an optional 5 V screw terminal. Or wire it by hand, as described here.
+
+### With the hub HAT
+
+| HAT connector | Plug in | Pi |
+|---|---|---|
+| LCD PH2.0 (or LCD 2.54) | the screen's cable as it comes: VCC GND DIN CLK CS DC RST BL | the same pins as below |
+| ENCODER (JST XH, 5 pins) | GND S1 S2 KEY VCC, in the order of the encoder module's pins | GPIO5, 6, 13 |
+| BUTTONS (JST XH, 4 pins) | UP, DOWN, ENTER, GND: buttons from each pin to GND | GPIO16, 20, 21 (`buttons:` in `config.yaml`) |
+| HUB BUTTON (JST XH, 2 pins) | the 22 mm bench button | GPIO26 |
+| 5V IN (screw terminal, optional) | a 5 V supply, + at the top | the Pi's 5 V rail through a fuse and an ideal diode |
+
+Every input has a pull-up at the connector, 1 kΩ in series and a capacitor at the Pi pin, so a long or noisy wire
+does not give false clicks. The screen and the panel parts run on 3.3 V from the Pi.
+
+Power the Pi either through its micro-USB port, as before, or through 5V IN. The ideal diode stops the USB supply
+from feeding back into the 5V IN terminal, but the Pi Zero has no such protection on its own USB socket: with both
+connected, the higher of the two supplies powers the Pi and pushes a little current back into the other. A charger
+does not mind; **a computer's USB port should not be connected while 5V IN is powered**.
+
+### By hand
+
 *Pin* is the physical pin of the 40-pin header, *GPIO* is the BCM number used in `config.yaml`. Pin 1 is at
 the SD card end of the board, in the row towards the middle of the board (square pad on the back).
 

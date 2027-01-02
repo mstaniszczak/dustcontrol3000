@@ -1,0 +1,22 @@
+Ref,Qty,Value,Part,Package,TME symbol,Price PLN net (1 pc, 2026-12-31),Note
+J1,1,2x20 female header,CONNFLY DS1023-2*20S21,THT 2.54 mm 8.5 mm,ZL262-40DG,1.907,solder on the BOTTOM side of the HAT
+J2,1,5V IN,DEGSON DG301-5.0-02P-12,screw terminal 5.00 mm,DG301-5.0-02P12,0.731,optional
+F1,1,1.1 A PTC,BOURNS MF-MSMF110-2,1812,MF-MSMF110-2,0.812,optional (with J2)
+D1,1,SS34,Schottky 3 A 40 V,SMA,SS34,,optional (with J2); band (cathode) as marked on the board
+U1,1,MAX40200,Analog Devices MAX40200AUK+T,SOT-23-5,MAX40200AUK+T,8.36,optional (with J2); ideal diode 1 A
+C1,1,1uF,MLCC 25 V X7R,1206,,,optional (with J2)
+C2,1,10uF,MLCC 16 V X5R,1206,,,optional (with J2)
+J3,1,LCD PH2.0,JST B8B-PH-K-S,PH 2.0 mm vertical,B8B-PH-K-S,1.109,the Waveshare cable plugs in here
+J4,1,LCD 2.54,female header 1x08,THT 2.54 mm,ZL262-8SG,,optional: display with pins / Dupont wires
+C3,1,10uF,MLCC 16 V X5R,1206,,,
+J5,1,ENCODER,JST B5B-XH-A,XH 2.5 mm vertical,B5B-XH-A,0.457,GND S1 S2 KEY VCC
+J6,1,BUTTONS,JST B4B-XH-A,XH 2.5 mm vertical,B4B-XH-A,,UP DOWN ENTER GND
+J7,1,HUB BUTTON,JST B2B-XH-A,XH 2.5 mm vertical,B2B-XH-A,,SIG GND
+R1-R6,6,10k,resistor 1 %,1206,,,pull-ups: top row of the filter block
+R7,1,1k,resistor 1 %,1206,,,pull-up of the hub button: top row far right
+R11-R17,7,1k,resistor 1 %,1206,,,series resistors: middle row
+C11-C12,2,10nF,MLCC X7R,1206,,,encoder A and B: bottom row left
+C13-C17,5,100nF,MLCC X7R,1206,,,KEY and the buttons: bottom row
+-,4,M2.5 standoff 11 mm,+ 8 x M2.5 screws,,,,between the Pi Zero and the HAT
+-,1-2,M2.5 standoff,,,,,H5 / H6 support the connector strip (length to suit the enclosure)
+-,1,JST XH housings + crimps,XHP-5 / XHP-4 / XHP-2 + SXH-001T-P0.6,,,,for the panel cables

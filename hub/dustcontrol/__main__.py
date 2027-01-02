@@ -60,6 +60,10 @@ def main(argv=None):
     encoder = None
     if not args.sim and cfg.encoder.get("enabled", True):
         encoder = Encoder(cfg.encoder, app.events)      # keep a reference so the GPIO callbacks stay alive
+    buttons = None
+    if not args.sim and cfg.buttons.get("enabled"):
+        from .ui import Buttons
+        buttons = Buttons(cfg.buttons, cfg.encoder, app.events)   # keep a reference so the callbacks stay alive
     hub_button = None
     if not args.sim and cfg.hub_button.get("enabled"):
         from gpiozero import Button

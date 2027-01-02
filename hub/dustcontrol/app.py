@@ -298,9 +298,9 @@ class App:
         def where():
             c = self.screen.cursor
             return "header" if c < 0 else rows[min(c, len(rows) - 1)]
-        if ev[0] == "rotate":
-            self.screen.move(ev[1])
-            log.info("ui: rotate %+d -> %s", ev[1], where() if self.screen.page == "main" else self.screen.page + " page")
+        if ev[0] in ("rotate", "nav"):
+            (self.screen.move if ev[0] == "rotate" else self.screen.nav)(ev[1])
+            log.info("ui: %s %+d -> %s", ev[0], ev[1], where() if self.screen.page == "main" else self.screen.page + " page")
         elif ev[0] == "click":
             log.info("ui: click on %s (%s, page %s)", where(), self.ctl.mode, self.screen.page)
             self.screen.click(self.ctl, now)

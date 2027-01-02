@@ -162,6 +162,8 @@ WorkingDirectory=$DIR
 ExecStart=/usr/bin/python3 -m dustcontrol --config $CONFIG
 Restart=always
 RestartSec=3
+# lets the web page use port 80 (web.port in config.yaml) without running as root; nothing else
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target
@@ -184,6 +186,8 @@ fi
 
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 ADDR="${IP:-<the Pi address>}"
+WEB_PORT="$(cd "$DIR" && python3 -c 'import sys; from dustcontrol import config; print(config.load(sys.argv[1]).web["port"])' "$CONFIG" 2>/dev/null || echo 8080)"
+case "$WEB_PORT" in 0) WEB_URL="off (web.port: 0)" ;; 80) WEB_URL="http://$ADDR" ;; *) WEB_URL="http://$ADDR:$WEB_PORT" ;; esac
 say "Done"
 cat <<DONE_EOF
 Address of this Raspberry Pi: $ADDR
@@ -195,6 +199,8 @@ Next steps (docs/tutorial.md has the details):
   2. Shelly plugs: Settings -> MQTT, server $ADDR:1883, user $MQTT_USER, the broker password,
      MQTT prefix = the "shelly" field of the machine in config.yaml.
   3. Gates: on the hub hold the knob (MANUAL), select a gate and hold again (CALIBRATE).
+
+Web page for phones: $WEB_URL   (set web.pin in config.yaml to control from it)
 
 Useful:
   journalctl -u dust-control -f          live log

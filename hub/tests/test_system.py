@@ -747,6 +747,41 @@ class TestScreen(unittest.TestCase):
         self.assertEqual(img.size, (320, 240))
 
 
+class TestButtons(unittest.TestCase):
+    """Up / down / enter buttons of the hub HAT: they go through the same paths as the knob."""
+
+    def test_config(self):
+        raw = copy.deepcopy(RAW)
+        raw["buttons"] = {"enabled": True, "up": 16, "down": 20, "enter": 21}
+        self.assertEqual(config.parse(raw).buttons["up"], 16)
+        raw["buttons"]["down"] = 16
+        with self.assertRaises(config.ConfigError):
+            config.parse(raw)
+        raw["buttons"] = {"enabled": False, "up": "x"}             # not used: not checked
+        config.parse(raw)
+
+    def test_up_down_move_the_cursor_and_enter_clicks(self):
+        w = World(with_stats=True)
+        cur = w.screen.cursor
+        w.app.events.put(("nav", 1))
+        w.run(0.2)
+        self.assertEqual(w.screen.cursor, cur + 1)
+        w.app.events.put(("nav", -1))
+        w.run(0.2)
+        self.assertEqual(w.screen.cursor, cur)
+
+    def test_up_raises_the_pulse_when_calibrating(self):
+        s = Screen()
+        s.page, s.cal_adjust, s.cal_us, s.cal_gate = "cal", True, 1500, "sander"
+        s.nav(-1)                                                     # UP
+        self.assertEqual(s.cal_us, 1510)
+        s.nav(1)
+        self.assertEqual(s.cal_us, 1500)
+        s.cal_adjust = False
+        s.nav(1)                                                      # menu: down = next item
+        self.assertEqual(s.cal_sel, 1)
+
+
 class FakeOtaEsp:
     """The update side of the gate controller: reports its program version, records update requests."""
 

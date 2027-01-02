@@ -53,7 +53,7 @@ this repository, parametric and tested, so you can adapt it to your own shop.
 
 | Part | Hardware | Code |
 |---|---|---|
-| Hub | Raspberry Pi Zero W / Zero 2 W, Waveshare 2.4" LCD, rotary encoder | [`hub/`](hub) (Python) |
+| Hub | Raspberry Pi Zero W / Zero 2 W, Waveshare 2.4" LCD, rotary encoder (wired straight to the Pi, or through the [hub HAT](pcb/hub-hat)) | [`hub/`](hub) (Python) |
 | Gate controller | ESP32 DevKit on a perfboard or on the [HAT](pcb/gate-controller-hat) (15 outputs, push-in terminals), 5 V supply | [`firmware/gate-controller/`](firmware/gate-controller) (MicroPython) |
 | Gates | MG90S or DS3218MG servos, printed parts, TPU cord gaskets | [`cad/`](cad), [`stl/`](stl) |
 | Machine detection | Shelly Plug PM Gen3, one per machine | — |
@@ -103,6 +103,7 @@ firmware/
 cad/                    CadQuery generators with self-tests; build_all.py rebuilds every STL
 stl/                    ready-to-print parts (50 mm gates, 110 mm slide gate, enclosures, test pieces)
 pcb/gate-controller-hat/  KiCad project of the ESP32 HAT: schematic, PCB, Gerbers, BOM
+pcb/hub-hat/            KiCad project of the Raspberry Pi Zero HAT: display, encoder, buttons, 5 V input
 docs/                   documentation and pictures
 ```
 
@@ -110,7 +111,7 @@ docs/                   documentation and pictures
 
 ```bash
 pip install -r hub/requirements.txt
-cd hub && python -m unittest discover -s tests            # hub: 64 tests on a fake MQTT bus
+cd hub && python -m unittest discover -s tests            # hub: 67 tests on a fake MQTT bus
 python -m unittest discover -s firmware/tests             # firmware: 22 tests
 python hub/tools/render_screens.py                        # screen pictures from the real UI code
 cad\setup_venv.bat   or   bash cad/setup_venv.sh                # .venv with CadQuery for cad/
