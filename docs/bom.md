@@ -121,9 +121,9 @@ use a whole pair for +5 V and another for GND (two wires twisted together in eac
 
 | Part | Qty | Notes |
 |---|---|---|
-| Neodymium disc magnets 8 × 3 mm | 6 per coupler + 6 per nozzle | 18 for the coupler and both nozzles (8 per face above 60 mm) |
+| Neodymium disc magnets 8 × 3 mm | 6 per coupler + 6 per nozzle | 24 for the coupler and all three nozzles (8 per face above a 60 mm bore) |
 | Hose clamp | 1 | a bridge ("spiro") clamp for spiral hoses |
-| O-ring 14 × 2.5 mm | 1 | bench dog |
+| O-ring 14 × 2.5 mm (19 mm dog) or 15 × 2.5 mm (20 mm dog) | 1 | bench dog; the print list names the one for other sizes |
 | M3 heat-set inserts + M3×16 socket head screws | 2 + 2 | bench dog |
 
 ## Machines, vacuum and pipes

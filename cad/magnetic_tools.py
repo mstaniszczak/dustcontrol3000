@@ -4,8 +4,10 @@
   coupler_hose       stays on the hose: the hose goes over its spigot and is held by a hose clamp
                      (or, with HOSE_MOUNT = 'SOCKET', a smooth cuff / pipe goes into it)
   nozzle_crevice     long and narrow, tip cut at an angle
+  nozzle_flat        the classic vacuum cleaner nozzle: round handle, then a flat body that tapers to the tip
   nozzle_bench       wide and flat (mouth 150 x 20 mm), lies on the bench; a dog underneath goes into a bench dog hole
-  bench_dog          the dog, with an O-ring; two M3 screws into heat-set inserts in the nozzle
+  bench_dog          the dog, with an O-ring, one file per diameter in DOG_SIZES; screwed to the nozzle with M3, so it
+                     can be swapped for another diameter without printing the nozzle again
   centring_ring      one per nozzle, glued into its face: it enters the coupler and takes the side load, so the
                      magnets only have to pull
   fit_test           short slice of the spigot (or socket) plus one magnet pocket: print it first
@@ -20,6 +22,7 @@ opposite one.  A nozzle then fits in any of the N positions.
     python magnetic_tools.py                        50 mm hose (INSIDE diameter)
     python magnetic_tools.py --hose 40              another hose
     python magnetic_tools.py --socket 49.5          socket for a smooth cuff or pipe of that OUTSIDE diameter
+    python magnetic_tools.py --dog 19,20,25         bench dogs for these hole diameters
     python magnetic_tools.py --no-export            sizes + self-test only
 
 Parts made for different --hose / --socket values do not fit each other; regenerate the whole set.
@@ -78,13 +81,26 @@ BENCH_STRAIGHT = 25.0                 # straight part behind the mouth
 BENCH_LIP = 10.0                      # the floor reaches this much further than the ceiling, like a scoop
 BENCH_FLOOR_EDGE = 0.9                # thickness of the floor at its front edge
 
+# ---------------- FLAT NOZZLE ----------------
+FLAT_LEN = 230.0                      # flange face to tip
+FLAT_HANDLE_LEN = 75.0                # round part, to hold it
+# The next sizes are fractions of the bore, so the nozzle keeps its shape with every hose.
+FLAT_TRANSITION = 1.0                 # length of the change from round to flat
+FLAT_BODY_W, FLAT_BODY_H = 1.03, 0.58 # inside width and height where the flat part begins
+FLAT_TIP_W, FLAT_TIP_H = 0.94, 0.36   # inside width and height at the tip
+FLAT_TIP_ANGLE = 12.0                 # both halves of the tip slope back, so it cannot suck itself flat onto a surface
+
 # ---------------- BENCH DOG ----------------
-DOG_D = 19.0                          # dog hole in the bench (19 or 20 are common)
-DOG_CLEARANCE = 0.3
+DOG_SIZES = [19.0, 20.0]              # diameters of the dog HOLES in the bench; one dog is made for each
+if '--dog' in sys.argv:
+    DOG_SIZES = [float(text) for text in sys.argv[sys.argv.index('--dog') + 1].split(',')]
+DOG_CLEARANCE = 0.3                   # dog is this much smaller than the hole, on the diameter
 DOG_LEN = 24.0
-ORING_ID, ORING_CS = 14.0, 2.5        # O-ring 14 x 2.5
-ORING_GROOVE_D = 14.6                 # larger = more friction in the hole
+ORING_CS = 2.5                        # thickness of the O-ring; its inside diameter follows from the dog
+ORING_SQUEEZE = 0.6                   # O-ring stands out this much more than the hole, on the diameter (more = more friction)
 ORING_Z = 6.5                         # middle of the groove below the bench top
+DOG_TWO_SCREWS_FROM = 18.5            # thinner dogs have room for one screw only
+DOG_MIN, DOG_MAX = 12.0, 35.0
 DOG_SCREW_SPACING = 8.0
 DOG_SCREW_LEN = 16.0                  # M3x16
 M3_HOLE_D = 3.4
@@ -92,7 +108,7 @@ M3_HEAD_D = 6.2
 M3_INSERT_PILOT_D = 4.4               # M3 x 5 x 5: pick it with insert_fit_test.stl
 M3_INSERT_DEPTH = 5.5
 
-BED = 250.0
+BED = 250.0                           # also the tallest part
 
 # ---------------- derived ----------------
 if HOSE_MOUNT == 'SPIGOT':
@@ -202,6 +218,38 @@ def make_crevice():
     return n.cut(cq.Workplane('XZ').polyline([(-half - 1, CREVICE_LEN + 1), (-half, CREVICE_LEN), (half, CREVICE_LEN - drop), (half + 1, CREVICE_LEN - drop), (half + 1, CREVICE_LEN + 1)])
                  .close().extrude(200, both=True)), z_end
 
+def flat_duct(grow):
+    """Inside of the flat nozzle (grow = 0) or its outside (grow = WALL)."""
+    bore = 2 * R_BORE
+    body_w, body_h = FLAT_BODY_W * bore, FLAT_BODY_H * bore
+    tip_w, tip_h = FLAT_TIP_W * bore, FLAT_TIP_H * bore
+    z_handle = FLANGE_T + FLAT_HANDLE_LEN
+    z_body = z_handle + FLAT_TRANSITION * bore
+    extra = 0 if grow else 1                             # the inside is a bit longer, so that it cuts cleanly
+    sections = [_section(bore + 2 * grow, bore + 2 * grow, 999, 0, -extra)]
+    steps = 16
+    for i in range(steps + 1):                           # round handle -> flat body
+        t = i / steps
+        s = t * t * (3 - 2 * t)                          # starts and ends gently
+        w = bore + (body_w - bore) * s
+        h = bore + (body_h - bore) * s
+        corner = R_BORE + (0.18 * bore - R_BORE) * s
+        sections.append(_section(w + 2 * grow, h + 2 * grow, corner + grow, 0, z_handle + FLAT_TRANSITION * bore * t))
+    k = (FLAT_LEN + extra - z_body) / (FLAT_LEN - z_body)          # straight taper to the tip
+    w = body_w + (tip_w - body_w) * k
+    h = body_h + (tip_h - body_h) * k
+    sections.append(_section(w + 2 * grow, h + 2 * grow, 0.11 * bore + grow, 0, FLAT_LEN + extra))
+    return cq.Workplane(obj=cq.Solid.makeLoft(sections, True))
+
+def make_flat():
+    nozzle = flange().union(flat_duct(WALL)).cut(flat_duct(0))
+    nozzle = nozzle.cut(ring_recess(RING_GLUE_CLEARANCE, RING_IN_NOZZLE + 0.2))
+    half = FLAT_TIP_W * R_BORE + WALL + 2
+    drop = half * math.tan(math.radians(FLAT_TIP_ANGLE))
+    above_tip = (cq.Workplane('XZ').polyline([(-half, FLAT_LEN - drop), (0, FLAT_LEN), (half, FLAT_LEN - drop), (half, FLAT_LEN + 2), (-half, FLAT_LEN + 2)])
+                 .close().extrude(100, both=True))
+    return nozzle.cut(above_tip)
+
 Y_MOUTH = -TABLE + WALL + BENCH_H / 2                    # the floor of the nozzle lies on the bench
 _spread = max((BENCH_W / 2 - R_BORE), abs(Y_MOUTH) + abs(R_BORE - BENCH_H / 2))
 Z_BENCH_END = FLANGE_T + NECK + max(70.0, 1.5 * _spread / math.tan(math.radians(35)))      # walls at most 35 deg from vertical
@@ -233,16 +281,41 @@ def make_bench():
 
 DOG_HEAD_Z = DOG_SCREW_LEN - 5.0                         # plastic under the screw heads; 5 mm of thread in the insert
 
-def make_dog():
+def oring_groove_d(hole_d):
+    """Diameter at the bottom of the O-ring groove."""
+    return hole_d + ORING_SQUEEZE - 2 * ORING_CS
+
+def oring_id(hole_d):
+    """Inside diameter of the O-ring to buy: the next whole millimetre below the groove, so that it sits stretched."""
+    return math.floor(oring_groove_d(hole_d))
+
+def dog_screw_offsets(hole_d):
+    """Position of the screws from the middle of the dog."""
+    if hole_d >= DOG_TWO_SCREWS_FROM:
+        return [-DOG_SCREW_SPACING / 2, DOG_SCREW_SPACING / 2]
+    return [0.0]
+
+def make_dog(hole_d):
     """Mounting face (against the nozzle) at z = 0 on the bed; z = depth below the bench top."""
-    r, g, w = (DOG_D - DOG_CLEARANCE) / 2, ORING_GROOVE_D / 2, (ORING_CS + 0.6) / 2
-    d = r - g                                            # the upper flank is 45 deg: prints without supports
-    b = revolve([(0, 0), (r - 0.4, 0), (r, 0.4), (r, ORING_Z - w), (g, ORING_Z - w), (g, ORING_Z + w - 0.4), (r, ORING_Z + w - 0.4 + d),
-                 (r, DOG_LEN - 2.5), (r - 2.0, DOG_LEN), (0, DOG_LEN)])
-    for s in (-1, 1):
-        x = s * DOG_SCREW_SPACING / 2
-        b = b.cut(cyl(M3_HOLE_D / 2, -1, DOG_LEN + 1, x)).cut(cyl(M3_HEAD_D / 2, DOG_HEAD_Z, DOG_LEN + 1, x))
-    return b
+    r = (hole_d - DOG_CLEARANCE) / 2
+    groove_r = oring_groove_d(hole_d) / 2
+    groove_top = ORING_Z - (ORING_CS + 0.6) / 2
+    groove_bottom = ORING_Z + (ORING_CS + 0.6) / 2 - 0.4
+    dog = revolve([(0, 0), (r - 0.4, 0), (r, 0.4),
+                   (r, groove_top), (groove_r, groove_top),
+                   (groove_r, groove_bottom), (r, groove_bottom + r - groove_r),      # 45 deg: prints without supports
+                   (r, DOG_LEN - 2.5), (r - 2.0, DOG_LEN), (0, DOG_LEN)])
+    for x in dog_screw_offsets(hole_d):
+        dog = dog.cut(cyl(M3_HOLE_D / 2, -1, DOG_LEN + 1, x))
+        dog = dog.cut(cyl(M3_HEAD_D / 2, DOG_HEAD_Z, DOG_LEN + 1, x))
+    return dog
+
+def mount_dog(dog, hole_d):
+    """Turns a dog from its print position to its place under the bench nozzle."""
+    z = DOG_AXIS
+    if len(dog_screw_offsets(hole_d)) == 1:              # one screw: it uses the insert farther from the flange
+        z += DOG_SCREW_SPACING / 2
+    return dog.rotate((0, 0, 0), (0, 0, 1), 90).rotate((0, 0, 0), (1, 0, 0), 90).translate((0, -TABLE, z))
 
 def make_fit_test():
     """12 mm of the coupler's hose end (with the bead) and one magnet pocket on a tab."""
@@ -258,14 +331,17 @@ COUPLER, Z_COUPLER = make_coupler()
 RING = make_ring()
 CREVICE, Z_CREVICE_END = make_crevice()
 BENCH = make_bench()
-DOG = make_dog()
+FLAT = make_flat()
+DOGS = {size: make_dog(size) for size in DOG_SIZES}
 FIT = make_fit_test()
 PRINTABLES = {'coupler_' + NAME: COUPLER, 'centring_ring_' + NAME: RING, 'nozzle_crevice_' + NAME: CREVICE,
-              'nozzle_bench_' + NAME: BENCH, 'bench_dog_%g' % DOG_D: DOG, 'fit_test_' + NAME: FIT}
+              'nozzle_flat_' + NAME: FLAT, 'nozzle_bench_' + NAME: BENCH, 'fit_test_' + NAME: FIT}
+for _size, _dog in DOGS.items():
+    PRINTABLES['bench_dog_%g' % _size] = _dog
 # mounted position, nozzle face at z = 0
 COUPLER_ON = COUPLER.rotate((0, 0, 0), (0, 1, 0), 180)   # the magnets are symmetric about the YZ plane
 RING_ON = RING.rotate((0, 0, 0), (0, 1, 0), 180).translate((0, 0, RING_IN_NOZZLE + RING_WALL - 1.0))
-DOG_ON = DOG.rotate((0, 0, 0), (0, 0, 1), 90).rotate((0, 0, 0), (1, 0, 0), 90).translate((0, -TABLE, DOG_AXIS))
+DOGS_ON = {size: mount_dog(dog, size) for size, dog in DOGS.items()}
 
 
 # ====================== self-test ======================
@@ -298,9 +374,9 @@ def run_checks(tol=0.05):
         a = steep(p)
         note(a < 1.0, '%s prints without supports (%.1f mm2 too steep)' % (n, a))
     bore = cyl(R_BORE - 0.05, -Z_COUPLER - 5, FLANGE_T + NECK)
-    for n, p in (('coupler', COUPLER_ON), ('ring', RING_ON), ('crevice', CREVICE), ('bench', BENCH)):
+    for n, p in (('coupler', COUPLER_ON), ('ring', RING_ON), ('crevice', CREVICE), ('flat', FLAT), ('bench', BENCH)):
         note(inter(bore, p) <= tol, '%s: clear %.1f mm bore, no step for chips' % (n, 2 * R_BORE))
-    for n, p in (('crevice', CREVICE), ('bench', BENCH)):
+    for n, p in (('crevice', CREVICE), ('flat', FLAT), ('bench', BENCH)):
         note(inter(COUPLER_ON, p) <= tol, '%s: sits flat on the coupler' % n)
         note(inter(COUPLER_ON.translate((0, 0, 0.3)), p) > tol, '%s: faces really touch (positive control)' % n)
         note(inter(RING_ON, p) <= tol, '%s: centring ring goes in' % n)
@@ -319,19 +395,30 @@ def run_checks(tol=0.05):
     note(inter(below, BENCH) <= tol and inter(below, COUPLER_ON) <= tol, 'bench nozzle and coupler lie on the bench top')
     flat = BENCH.intersect(cq.Workplane('XY').box(900, 0.2, 900).translate((0, -TABLE + 0.1, 0))).val().Volume() / 0.2
     note(flat > 2000, 'bench nozzle rests on %.0f mm2' % flat)
-    note(inter(DOG_ON, BENCH) <= tol, 'dog sits against the nozzle')
     for x, z in dog_screws():
         pil = lambda r, l: cq.Workplane('XZ').workplane(offset=TABLE - l).center(x, z).circle(r).extrude(l)
         ring = pil(M3_INSERT_PILOT_D / 2 + 1.5, M3_INSERT_DEPTH + 1).cut(pil(M3_INSERT_PILOT_D / 2, M3_INSERT_DEPTH))
         got = inter(ring, BENCH) / ring.val().Volume()
         note(got > 0.99, 'dog insert at z %.0f has 1.5 mm of plastic around and 1 mm above it (%.0f %%)' % (z, 100 * got))
-        note(inter(cq.Workplane('XZ').workplane(offset=TABLE).center(x, z).circle(1.5).extrude(DOG_HEAD_Z), DOG_ON) <= tol, 'dog screw at z %.0f passes' % z)
-    web = ORING_GROOVE_D / 2 - (DOG_SCREW_SPACING + M3_HOLE_D) / 2
-    note(web >= 1.2, 'dog: %.1f mm between O-ring groove and screws' % web)
-    gz = ORING_Z + (ORING_CS + 0.6) / 2 - 0.4 + (DOG_D - DOG_CLEARANCE - ORING_GROOVE_D) / 2
-    note(DOG_HEAD_Z >= gz, 'dog: screw heads are below the groove')
-    od = ORING_GROOVE_D + 2 * ORING_CS
-    note(0.2 <= od - DOG_D <= 1.2, 'O-ring is %.1f mm larger than the hole' % (od - DOG_D))
+    for size, dog in DOGS_ON.items():
+        name = 'dog %g: ' % size
+        note(DOG_MIN <= size <= DOG_MAX, name + 'diameter between %g and %g mm' % (DOG_MIN, DOG_MAX))
+        note(inter(dog, BENCH) <= tol and inter(dog, COUPLER_ON) <= tol, name + 'sits against the nozzle, clear of the coupler')
+        open_screws = 0                                  # inserts whose screw passes through this dog
+        for x, z in dog_screws():
+            screw = cq.Workplane('XZ').workplane(offset=TABLE).center(x, z).circle(1.5).extrude(DOG_LEN)
+            if inter(screw, dog) <= tol:
+                open_screws += 1
+        note(open_screws >= len(dog_screw_offsets(size)), name + '%d screw(s) meet the inserts' % len(dog_screw_offsets(size)))
+        groove_r = oring_groove_d(size) / 2
+        web = groove_r - max(dog_screw_offsets(size)) - M3_HOLE_D / 2
+        note(web >= 1.2, name + '%.1f mm between O-ring groove and screws' % web)
+        rim = (size - DOG_CLEARANCE) / 2 - max(dog_screw_offsets(size)) - M3_HEAD_D / 2
+        note(rim >= 1.2, name + '%.1f mm around the screw heads' % rim)
+        groove_end = ORING_Z + (ORING_CS + 0.6) / 2 - 0.4 + (size - DOG_CLEARANCE) / 2 - groove_r
+        note(DOG_HEAD_Z >= groove_end, name + 'screw heads are below the groove')
+        stretch = 100 * (oring_groove_d(size) / oring_id(size) - 1)
+        note(0 <= stretch <= 10, name + 'O-ring %g x %g sits stretched by %.0f %%' % (oring_id(size), ORING_CS, stretch))
     # smallest true wall of the ducts: the vertical offset is WALL, a slope makes it thinner
     for n, p, w, h, y, ze in (('crevice', CREVICE, CREVICE_W, CREVICE_H, 0, Z_CREVICE_END), ('bench', BENCH, BENCH_W, BENCH_H, Y_MOUTH, Z_BENCH_END)):
         l = ze - FLANGE_T - NECK
@@ -345,6 +432,7 @@ def report():
     print('MAGNETIC TOOLS %s   bore %.1f mm   flange %.1f mm   %d magnets %g x %g per face'
           % (NAME, 2 * R_BORE, 2 * R_FLANGE, N, MAGNET_D, MAGNET_T))
     print('  crevice: opening %g x %g mm = %.0f %% of the bore area, %.0f mm long' % (CREVICE_W, CREVICE_H, 100 * CREVICE_W * CREVICE_H / area, CREVICE_LEN))
+    print('  flat:    opening %.0f x %.0f mm = %.0f %% of the bore area, %.0f mm long' % (2 * R_BORE * FLAT_TIP_W, 2 * R_BORE * FLAT_TIP_H, 100 * FLAT_TIP_W * FLAT_TIP_H * 4 * R_BORE ** 2 / area, FLAT_LEN))
     print('  bench:   opening %g x %g mm = %.0f %% of the bore area, %.0f mm long' % (BENCH_W, BENCH_H, 100 * BENCH_W * BENCH_H / area, Z_BENCH))
     ok, bad = run_checks()
     for m in ok:
@@ -357,11 +445,11 @@ def report():
 
 _ok = True
 if 'show_object' in globals():
-    for _dx, _noz, _n in ((0, BENCH, 'nozzle_bench'), (200, CREVICE, 'nozzle_crevice')):
+    for _dx, _noz, _n in ((0, BENCH, 'nozzle_bench'), (200, CREVICE, 'nozzle_crevice'), (300, FLAT, 'nozzle_flat')):
         show_object(_noz.translate((_dx, 0, 0)), name=_n, options={'color': 'orange'})
         show_object(RING_ON.translate((_dx, 0, 0)), name='ring_' + _n, options={'color': 'gold'})
         show_object(COUPLER_ON.translate((_dx, 0, -25)), name='coupler_' + _n, options={'color': 'gray'})
-    show_object(DOG_ON, name='bench_dog', options={'color': 'steelblue'})
+    show_object(DOGS_ON[DOG_SIZES[0]], name='bench_dog', options={'color': 'steelblue'})
     if RUN_CHECKS:
         report()
 elif __name__ == '__main__':
@@ -373,22 +461,20 @@ if EXPORT:                       # after the self-test: meshing for STL alters c
         exporters.export(_p, str(OUT / (_n + '.step')))
         exporters.export(_p, str(OUT / (_n + '.stl')), tolerance=0.03, angularTolerance=0.12)
     _hose = 'hose %g mm inside' % HOSE_ID if HOSE_MOUNT == 'SPIGOT' else 'cuff %g mm outside' % CUFF_OD
-    (OUT / ('PRINT_LIST_%s.txt' % NAME)).write_text('''Dust Control 3000 -- magnetic hose coupler and nozzles (%s)
-
-  fit_test_%s.stl         print first: hose / cuff fit and one magnet pocket
-  coupler_%s.stl          1 per hose
-  nozzle_crevice_%s.stl   long and narrow (use a brim: tall part)
-  nozzle_bench_%s.stl     wide, for the bench top
-  centring_ring_%s.stl    1 per NOZZLE, glued in, cone end first
-  bench_dog_%g.stl               1 per bench nozzle
-
-  All parts are in print orientation, no supports.
-
-  not printed: %d magnets %g x %g mm per coupler and per nozzle; hose clamp;
-  bench dog: O-ring %g x %g, 2 x M3x%g, 2 x M3 heat-set insert
-
-  POLARITY: same pole to the face on the whole coupler, the OPPOSITE pole on every nozzle.
-''' % (_hose, NAME, NAME, NAME, NAME, NAME, DOG_D, N, MAGNET_D, MAGNET_T, ORING_ID, ORING_CS, DOG_SCREW_LEN), encoding='utf-8')
+    _lines = ['Dust Control 3000 -- magnetic hose coupler and nozzles (%s)' % _hose, '',
+              '  fit_test_%s.stl         print first: hose / cuff fit and one magnet pocket' % NAME,
+              '  coupler_%s.stl          1 per hose' % NAME,
+              '  nozzle_flat_%s.stl      classic nozzle with a round handle (use a brim: tall part)' % NAME,
+              '  nozzle_crevice_%s.stl   thin, for narrow gaps (use a brim: tall part)' % NAME,
+              '  nozzle_bench_%s.stl     wide, for the bench top' % NAME,
+              '  centring_ring_%s.stl    1 per NOZZLE, glued in, cone end first' % NAME]
+    for _size in DOG_SIZES:
+        _screws = len(dog_screw_offsets(_size))
+        _lines.append('  bench_dog_%g.stl   for a %g mm hole: O-ring %g x %g, %d x M3x%g + insert' % (_size, _size, oring_id(_size), ORING_CS, _screws, DOG_SCREW_LEN))
+    _lines += ['', '  Print only the nozzles and the bench dog you need.  All parts are in print orientation, no supports.', '',
+               '  not printed: %d magnets %g x %g mm per coupler and per nozzle; hose clamp' % (N, MAGNET_D, MAGNET_T), '',
+               '  POLARITY: same pole to the face on the whole coupler, the OPPOSITE pole on every nozzle.', '']
+    (OUT / ('PRINT_LIST_%s.txt' % NAME)).write_text('\n'.join(_lines), encoding='utf-8')
     print('Exported:', OUT)
 
 if __name__ == '__main__' and 'show_object' not in globals():
