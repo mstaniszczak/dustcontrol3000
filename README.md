@@ -39,6 +39,10 @@ this repository, parametric and tested, so you can adapt it to your own shop.
 - **USB once:** after the first flash the gate controller is updated over Wi-Fi from the hub (hold the knob on the
   ALARMS screen), with checksums and automatic rollback, and its console is readable over Wi-Fi too, so it can
   stay in its box.
+- **Circuit boards included:** KiCad HATs for the ESP32 and for the Raspberry Pi, with Gerbers ready to order, so
+  there is no perfboard to wire. [See them below](#circuit-boards).
+- **Magnetic nozzles for the bench hose:** change the nozzle with one hand, or park one in a bench dog hole.
+  [See them below](#magnetic-hose-tools).
 - **Open protocol:** everything talks MQTT, so Home Assistant or Node-RED can watch and control it.
 
 ## How it works
@@ -60,6 +64,53 @@ this repository, parametric and tested, so you can adapt it to your own shop.
 | Bench remote (optional) | ESP32-C3 SuperMini, microswitch, 3 × AAA | [`firmware/remote/`](firmware/remote) |
 
 More in [docs/architecture.md](docs/architecture.md).
+
+## Circuit boards
+
+Both boards are optional: everything can also be wired by hand. Each folder has the KiCad project, the schematic as
+PDF, Gerbers to upload to a board maker, and a parts list with order codes.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="pcb/gate-controller-hat"><img src="pcb/gate-controller-hat/render_top.png" alt="gate controller HAT"></a></td>
+    <td width="50%" align="center"><a href="pcb/hub-hat"><img src="pcb/hub-hat/render_top.png" alt="hub HAT"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b><a href="pcb/gate-controller-hat">Gate controller HAT</a></b> for a 30-pin ESP32 DevKit, 100 × 68 mm.<br>
+      15 servo outputs on push-in terminals, each marked with its GPIO number. Resettable fuse and reverse polarity
+      protection on the servo supply, supply voltage measurement, and a separate or shared supply for the ESP32.</td>
+    <td valign="top"><b><a href="pcb/hub-hat">Hub HAT</a></b> for a Raspberry Pi Zero, 65 × 40 mm.<br>
+      Plug-in connectors for the screen, the knob, up / down / enter buttons and the bench button, with a filter on every
+      input against false clicks. Optional 5 V screw terminal. It has its own
+      <a href="cad/hub_hat_enclosure.py">printed wall panel</a>.</td>
+  </tr>
+</table>
+
+## Magnetic hose tools
+
+A coupler stays on the end of the flexible hose over the bench, and the nozzles snap onto it with magnets. Tilt a
+nozzle and it comes off.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/magnetic_tools.png" alt="coupler, three nozzles, centring ring and bench dogs"></td>
+    <td width="50%"><img src="docs/img/magnetic_bench_nozzle.png" alt="wide nozzle on a bench with dog holes"></td>
+  </tr>
+</table>
+
+- **Flat nozzle** with a round handle, **crevice nozzle** for narrow gaps, and a **wide bench nozzle** (150 × 20 mm
+  mouth) that lies on the bench top and is held by a bench dog with an O-ring.
+- Bench dogs for 19 and 20 mm holes are included; the generator makes any size from 12 to 35 mm.
+- The STL files fit a hose of 50 mm inside diameter; one option makes the set for another hose:
+  `python cad/magnetic_tools.py --hose 40`.
+- The magnets go in from the back of the flange, so they cannot pull themselves out. No supports needed.
+
+There are also snap-in **wall clips** for 1 to 5 network cables, which make good servo cables. They stick on with
+double-sided tape.
+
+<p align="center"><img src="docs/img/cable_clips.png" width="600" alt="cable clips for one to five cables"></p>
+
+Printing and assembly: [docs/printing.md](docs/printing.md#extras).
 
 ## Quick start
 
@@ -101,7 +152,7 @@ firmware/
   flash.py              uploads MicroPython and the program, creates config.py
   tests/                firmware tests on fake MicroPython
 cad/                    CadQuery generators with self-tests; build_all.py rebuilds every STL
-stl/                    ready-to-print parts (50 mm gates, 110 mm slide gate, enclosures, test pieces)
+stl/                    ready-to-print parts (50 mm gates, 110 mm slide gate, enclosures, hose tools, test pieces)
 pcb/gate-controller-hat/  KiCad project of the ESP32 HAT: schematic, PCB, Gerbers, BOM
 pcb/hub-hat/            KiCad project of the Raspberry Pi Zero HAT: display, encoder, buttons, 5 V input
 docs/                   documentation and pictures
@@ -135,8 +186,9 @@ writes every screen frame to `frame.png` (without a broker it shows `MQTT --`).
 Built and running on real hardware with 50 mm drain pipe: the hub, the gate controller, butterfly gates,
 calibration from the panel, Shelly power detection and vacuum switching. The butterfly gates do not seal completely
 when closed; the pivot gate does (the vacuum pulls its plate onto the seal). The open slide gate, the 110 mm slide
-gate and the battery remote pass their self-tests and simulations but have not been built yet. Reports, photos of
-your build and pull requests are welcome.
+gate and the battery remote pass their self-tests and simulations but have not been built yet. The same goes for the
+two circuit boards, the magnetic hose tools and the cable clips: they are new designs, the pictures above are
+renders. Reports, photos of your build and pull requests are welcome.
 
 ## License
 

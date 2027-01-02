@@ -127,6 +127,8 @@ gates, stack two flat servo cables in one slot, or edit `SLOTS` in `cad/controll
 `stl/pipe_reducer/` — 50 → 40 mm reducers for a hose or a machine port: a straight cone, a one-piece elbow, and the
 same elbow split in two halves that print flat (screwed with M3, sealed with a bead of silicone).
 
+![coupler, nozzles, centring ring and bench dogs](img/magnetic_tools.png)
+
 `stl/magnetic_tools/` — a magnetic coupler for the end of a flexible hose and nozzles that snap onto it: the
 classic flat one with a round handle, a thin crevice nozzle, and a wide one (150 × 20 mm mouth) that lies on the bench
 and is held by a bench dog with an O-ring. The dog is a separate part for a 19 or 20 mm hole; `--dog 16,25` makes
@@ -140,6 +142,8 @@ each other). The folder has its own print list.
    the whole magnet stack with a pen before taking it apart, and check the first pair by hand before gluing.
 3. Glue a centring ring into each nozzle, cone end first. The coupler gets no ring.
 4. Bench dog: two M3 inserts into the nozzle, two M3×16 from below (dogs under 18.5 mm: one screw), then the O-ring.
+
+![cable clips](img/cable_clips.png)
 
 `stl/cable_clips/` — wall clips for 1, 2, 3, 4 or 5 network cables of **7 mm** diameter, side by side; the cables are
 just pushed in from the front. The flat back takes 19–20 mm wide double-sided tape. Print them as they stand (profile
