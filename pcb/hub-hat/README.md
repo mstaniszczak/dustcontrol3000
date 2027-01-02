@@ -64,6 +64,13 @@ charger does not mind; do not connect a computer's USB port while J2 is powered.
 4. Standoffs: 11 mm M2.5 between the Pi Zero and the HAT (8.5 mm header + the Pi's 2.5 mm plastic). H5 / H6 near
    the connector strip are for the enclosure, so the board does not flex when you plug in a cable.
 
+## Enclosure
+
+`cad/hub_hat_enclosure.py` (print files in `stl/hub_hat_enclosure/`): the hub panel made deeper for the Pi + HAT.
+Male-female M2.5 × 11 mm standoffs go through the Pi's holes into the back plate, the HAT is screwed onto them, and a
+printed post holds the connector strip at H5. Notches in the bottom wall for the micro-USB plug or the 5V IN cable.
+There are no holes for the up / down / enter buttons yet.
+
 Check before plugging in: no short between 5 V, 3.3 V and GND (pins 2, 1 and 6 of J1).
 
 ## Licence

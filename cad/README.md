@@ -10,10 +10,11 @@ self-test (collisions, wall thickness, screw access, assembly order, bed size) b
 | `wago_box.py` | junction box for 3 WAGO 221-2411: joins a gate's servo lead to the cable from the controller; with screw lugs or with a flat back for double-sided tape |
 | `pivot_gate.py` | pivot gate (DS3218MG) |
 | `hub_enclosure.py` | wall panel for the Raspberry Pi, the 2.4" LCD and the encoder (`--no-button` without the 22 mm button) |
+| `hub_hat_enclosure.py` | the same panel, deeper, for the Pi with the [hub HAT](../pcb/hub-hat) on it (`--no-button` as above) |
 | `controller_enclosure.py` | box for the ESP32 gate controller |
 | `remote_enclosure.py` | bench remote: 3 × AAA, ESP32-C3, microswitch |
 | `pipe_reducer.py` | straight and elbow reducers between two pipe sizes |
-| `magnetic_tools.py` | magnetic coupler for the end of a flexible hose, crevice nozzle, wide bench nozzle with a 19 mm bench dog (`--hose 40` for another hose, `--socket 49.5` for a smooth cuff) |
+| `magnetic_tools.py` | magnetic coupler for the end of a flexible hose, flat and crevice nozzles, wide bench nozzle with a bench dog (`--hose 40` for another hose, `--dog 19,25` for other dog holes, `--socket 49.5` for a smooth cuff) |
 | `cable_clips.py` | snap-in wall clips for 1–5 network cables, for double-sided tape (`--cable 6` for another diameter) |
 | `pipe_fit_test.py` | numbered rings for picking the pipe socket clearance |
 | `gasket_groove_test.py` | coupon for picking the TPU cord groove width |

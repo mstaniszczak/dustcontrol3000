@@ -24,7 +24,7 @@ Small test pieces that save filament on the big parts:
 | `stl/pipe_fit_test/pipe_fit_set_all.stl` | Numbered rings with different socket clearances. Push each onto the bare end of **your** pipe and pick the one with light, even friction. Its number is `SOCKET_DIAMETER_CLEARANCE` (the STLs use 0.3). |
 | `stl/test_coupons/gasket_groove_test.stl` | Grooves 1.5 / 1.6 / 1.7 / 1.8 mm wide for the 1.75 mm TPU cord, printed on the bed side and on the top. Pick the narrowest one the cord can be pressed into and stays in. |
 | `stl/test_coupons/insert_fit_test.stl` | Blind holes 4.0 / 4.2 / 4.4 / 4.6 / 4.8 mm (1–5 notches) for your M3 heat-set inserts. Melt one into each: the right hole takes it with light pressure, pushes up only a thin ring of plastic and holds it when you tighten a screw. That size is `M3_INSERT_PILOT_D` (the STLs use 4.4). |
-| `stl/hub_enclosure/panel_fit_coupon.stl` | A thin slice of the hub front: check the LCD window, the corner ribs and the encoder seat before printing the shell. |
+| `stl/hub_enclosure/panel_fit_coupon.stl` | A thin slice of the hub front: check the LCD window, the corner ribs and the encoder seat before printing the shell (the same front in `stl/hub_hat_enclosure/`). |
 | `stl/pipe_fit_coupon.stl` | One ring at the chosen clearance, for a quick check on another pipe. |
 
 If your rings, grooves or insert holes come out different from the defaults, change the value in the script and regenerate
@@ -115,6 +115,7 @@ not get there. `MARKS = False` in the script switches them off.
 | Folder | Parts |
 |---|---|
 | `stl/hub_enclosure/` (with the 22 mm button hole) or `stl/hub_enclosure_no_button/` | `panel_shell` (front on the bed), `panel_back`, `panel_lcd_fork_clamp` (or the pair `panel_lcd_clamp_print2`) |
+| `stl/hub_hat_enclosure/` or `stl/hub_hat_enclosure_no_button/`: the same panel, deeper, for the [hub HAT](../pcb/hub-hat) | the same parts; the back plate has the standoffs for the Pi + HAT |
 | `stl/controller_enclosure/` | `esp_tray`, `esp_lid`, `esp_board_clamp_print2` (2 clamps), `esp_usb_plug` |
 | `stl/remote_enclosure/` | `remote_body` (as it stands, button face on the bed), `remote_lid` (outer face on the bed) |
 
@@ -126,9 +127,10 @@ gates, stack two flat servo cables in one slot, or edit `SLOTS` in `cad/controll
 `stl/pipe_reducer/` — 50 → 40 mm reducers for a hose or a machine port: a straight cone, a one-piece elbow, and the
 same elbow split in two halves that print flat (screwed with M3, sealed with a bead of silicone).
 
-`stl/magnetic_tools/` — a magnetic coupler for the end of a flexible hose and two nozzles that snap onto it: a long
-crevice nozzle, and a wide one (150 × 20 mm mouth) that lies on the bench and is held by a 19 mm bench dog with an
-O-ring. The files are for a hose of **50 mm inside** diameter; `python cad/magnetic_tools.py --hose 40` makes the set
+`stl/magnetic_tools/` — a magnetic coupler for the end of a flexible hose and nozzles that snap onto it: the
+classic flat one with a round handle, a thin crevice nozzle, and a wide one (150 × 20 mm mouth) that lies on the bench
+and is held by a bench dog with an O-ring. The dog is a separate part for a 19 or 20 mm hole; `--dog 16,25` makes
+other diameters (12 to 35 mm), and all of them fit the same nozzle. The files are for a hose of **50 mm inside** diameter; `python cad/magnetic_tools.py --hose 40` makes the set
 for another hose, `--socket 49.5` for a smooth cuff of that outside diameter (parts of different sets do not fit
 each other). The folder has its own print list.
 
@@ -137,7 +139,7 @@ each other). The folder has its own print list.
    All magnets of the coupler show the same pole to the face, those of every nozzle the opposite one. Mark one side of
    the whole magnet stack with a pen before taking it apart, and check the first pair by hand before gluing.
 3. Glue a centring ring into each nozzle, cone end first. The coupler gets no ring.
-4. Bench dog: two M3 inserts into the nozzle, two M3×16 from below, then the O-ring.
+4. Bench dog: two M3 inserts into the nozzle, two M3×16 from below (dogs under 18.5 mm: one screw), then the O-ring.
 
 `stl/cable_clips/` — wall clips for 1, 2, 3, 4 or 5 network cables of **7 mm** diameter, side by side; the cables are
 just pushed in from the front. The flat back takes 19–20 mm wide double-sided tape. Print them as they stand (profile
@@ -175,6 +177,7 @@ Values worth measuring before you print, all at the top of their script:
 |---|---|
 | `gates.py`, `open_slide_gate.py`, `pivot_gate.py` | `PIPE_OD` / `PIPE_ID` of your pipe, `SOCKET_DIAMETER_CLEARANCE` (fit rings), servo dimensions (`SERVO_*`, `DS_*`), especially `SERVO_HORN_FACE_FROM_EAR` / `DS_HORN_FACE_FROM_EAR` |
 | `hub_enclosure.py` | `LCD_PANEL_T`, `LCD_BACK_CLEAR`, `ENC_BODY_X/Y`, `PI_HEADER_H`, `NOTCH_W` |
+| `hub_hat_enclosure.py` | as above (without `PI_HEADER_H`), plus `HAT_XH_H`, `HAT_TERM_H`, `LCD_CONN_L/W` |
 | `controller_enclosure.py` | `BOARD_L/W` (perfboard), `ESP_L/W`, `USB_Z_ABOVE_BOARD` (after soldering the headers), `SLOTS` |
 | `remote_enclosure.py` | `HOLDER_*` (battery holder), `SW_*` (microswitch) |
 | every script | `M3_INSERT_PILOT_D` for your heat-set inserts |

@@ -20,6 +20,8 @@ JOBS = [
     ("pivot gate", ["pivot_gate.py"]),
     ("hub enclosure", ["hub_enclosure.py"]),
     ("hub enclosure, no button", ["hub_enclosure.py", "--no-button"]),
+    ("hub HAT enclosure", ["hub_hat_enclosure.py"]),
+    ("hub HAT enclosure, no button", ["hub_hat_enclosure.py", "--no-button"]),
     ("controller enclosure", ["controller_enclosure.py"]),
     ("remote enclosure", ["remote_enclosure.py"]),
     ("pipe reducer", ["pipe_reducer.py"]),
